@@ -1063,7 +1063,11 @@
                                         </div>
 
                                         <div class="mg-user-action">
-                                            قام بتعديل بيانات الطلب
+                                            @if(($activity->properties['via'] ?? null) === 'asfoora')
+                                                🐦 عن طريق عصفورة - هو اللي طلب منها
+                                            @else
+                                                قام بتعديل بيانات الطلب
+                                            @endif
                                         </div>
 
                                     </div>

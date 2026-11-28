@@ -109,6 +109,13 @@
             font-weight: 800;
         }
 
+
+        /* owner 2026-11-28: «طلبات قديمة» */
+        .mg-rank-totalrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .mg-rank-oldbtn { font: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+            border: 1px solid rgba(148,163,184,.35); background: rgba(148,163,184,.12); color: inherit; white-space: nowrap; }
+        .mg-rank-oldbtn:hover { background: rgba(245,158,11,.18); border-color: rgba(245,158,11,.5); }
+        [x-cloak] { display: none !important; }
         .staff-total {
             text-align: center;
             min-width: 90px;
@@ -712,7 +719,7 @@
                         $sum = max(1, array_sum(array_column($parts, 1)));
                     @endphp
 
-                    <div class="mg-rank-card {{ $rankClass }}" style="--d: {{ min($loop->index, 8) * 90 }}ms">
+                    <div class="mg-rank-card {{ $rankClass }}" style="--d: {{ min($loop->index, 8) * 90 }}ms" x-data="{ old: false }">
 
                         <span class="mg-rank-ghost" aria-hidden="true">{{ $rank }}</span>
                         @if ($rank === 1)
@@ -738,12 +745,31 @@
                             </div>
                         </div>
 
-                        <a href="{{ $staff['links']['total'] }}" class="mg-rank-total" title="افتح كل طلبات {{ $staff['name'] }}"
+                        {{-- Owner 2026-11-28: «طلبات قديمة» - made before this month, the rank stays on this month's --}}
+                        @foreach (array_filter(['month' => $staff, 'old' => $staff['old'] ?? null]) as $age => $set)
+                        @php
+                            $parts = [
+                                'approved' => ['موافقة', $set['approved']],
+                                'pending' => ['استعلام', $set['pending']],
+                                'new' => ['جديد', $set['new']],
+                                'paused' => ['متوقف', $set['paused']],
+                                'delivered' => ['استلم المكنة', $set['delivered']],
+                                'rejected' => ['مرفوض', $set['rejected']],
+                            ];
+                            $sum = max(1, array_sum(array_column($parts, 1)));
+                        @endphp
+                        <div x-show="{{ $age === 'old' ? 'old' : '! old' }}" @if ($age === 'old') x-cloak @endif>
+                        <div class="mg-rank-totalrow">
+                                                <a href="{{ $set['links']['total'] }}" class="mg-rank-total" title="افتح كل طلبات {{ $staff['name'] }}"
                             x-data="{ n: 0 }"
-                            x-init="let to = {{ (int) $staff['total'] }}, t0 = null; const step = (t) => { t0 ??= t; const p = Math.min(1, (t - t0) / 1100); n = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step) }; setTimeout(() => requestAnimationFrame(step), {{ min($loop->index, 8) * 90 + 250 }})">
-                            <strong x-text="n">{{ $staff['total'] }}</strong>
-                            <span>طلب الشهر ده</span>
+                            x-init="let to = {{ (int) $set['total'] }}, t0 = null; const step = (t) => { t0 ??= t; const p = Math.min(1, (t - t0) / 1100); n = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step) }; setTimeout(() => requestAnimationFrame(step), {{ min($loop->index, 8) * 90 + 250 }})">
+                            <strong x-text="n">{{ $set['total'] }}</strong>
+                            <span>{{ $age === 'old' ? 'طلب قديم' : (($staff['parking'] ?? false) ? 'طلب معاه' : 'طلب الشهر ده') }}</span>
                         </a>
+                        @if (! $staff['parking'])
+                            <button type="button" class="mg-rank-oldbtn" @click="old = ! old" x-text="old ? 'طلبات الشهر ده' : 'طلبات قديمة ({{ (int) ($staff['old']['total'] ?? 0) }})'"></button>
+                        @endif
+                        </div>
 
                         <div class="mg-rank-bar" title="توزيع الطلبات">
                             @foreach ($parts as $key => [$label, $count])
@@ -755,12 +781,15 @@
 
                         <div class="mg-rank-stats">
                             @foreach ($parts as $key => [$label, $count])
-                                <a href="{{ $staff['links'][$key] }}" class="mg-rank-stat {{ $key }}" title="افتح طلبات {{ $label }} بتاعة {{ $staff['name'] }}">
+                                <a href="{{ $set['links'][$key] }}" class="mg-rank-stat {{ $key }}" title="افتح طلبات {{ $label }} بتاعة {{ $staff['name'] }}">
                                     <span>{{ $label }}</span>
                                     <strong>{{ $count }}</strong>
                                 </a>
                             @endforeach
                         </div>
+
+                        </div>
+                        @endforeach
 
                     </div>
 

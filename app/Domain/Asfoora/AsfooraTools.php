@@ -210,6 +210,16 @@ class AsfooraTools
 
     public static function call(string $name, array $args): array
     {
+        // Owner 2026-11-28: what she changes shows in the request's log as done through her
+        if (in_array($name, ['change_status', 'transfer_requests', 'add_deduction', 'aman_sheet_changes'], true)) {
+            return InstallmentRequest::viaAsfoora(fn () => self::run($name, $args));
+        }
+
+        return self::run($name, $args);
+    }
+
+    private static function run(string $name, array $args): array
+    {
         try {
             return match ($name) {
                 'requests_report' => self::report($args),

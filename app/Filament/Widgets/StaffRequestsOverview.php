@@ -57,7 +57,8 @@ class StaffRequestsOverview extends Widget
         'rejected' => ['rejected'],
     ];
 
-    private static function links(int $staffId, bool $parking): array
+    /** @param  string|null  $age  month = made this month, old = made before it (owner 2026-11-28) */
+    private static function links(int $staffId, bool $parking, ?string $age = 'month'): array
     {
         $url = fn (array $statuses) => \App\Filament\Resources\DeliveryResource::getUrl('index', [
             'activeTab' => 'real',
@@ -65,7 +66,7 @@ class StaffRequestsOverview extends Widget
                 'staff_id' => ['value' => (string) $staffId],
                 'status' => ['values' => $statuses],
                 // a parking account counts everything it holds, any month
-                'reached_staff_month' => $parking ? null : ['isActive' => true],
+                'request_age' => $parking || ! $age ? null : ['value' => $age],
             ]),
         ]);
         $all = array_values(array_diff(array_keys(\App\Filament\Resources\DeliveryResource::STATUS_LABELS), ['canceled']));
@@ -153,17 +154,19 @@ class StaffRequestsOverview extends Widget
         |--------------------------------------------------------------------------
         */
 
-        $rows = InstallmentRequest::query()
+        // Owner 2026-11-28: the ranking is the requests made this month that he holds now; older ones
+        // (moved to him this month or his for long) are counted apart, behind «طلبات قديمة».
+        $counts = fn (bool $old) => InstallmentRequest::query()
             // Owner 2026-11-18: the home page shows no fake requests.
             ->where('request_type', '!=', 'fake')
-            // Owner 2026-11-19: a request counts for whoever holds it now if it reached him this month -
-            // made this month, or moved to him this month (an October request moved to him today counts).
-            ->where(fn ($q) => self::reachedStaffThisMonth($q))
+            ->where('created_at', $old ? '<' : '>=', now()->startOfMonth())
             ->selectRaw(self::COUNTS_SQL)
             ->whereNotNull('staff_id')
             ->groupBy('staff_id')
             ->get()
             ->keyBy('staff_id');
+        $rows = $counts(false);
+        $oldRows = $counts(true);
 
         /*
         |--------------------------------------------------------------------------
@@ -207,7 +210,7 @@ class StaffRequestsOverview extends Widget
 
         $staff = Staff::query()
             ->get()
-            ->map(function ($staff) use ($rows, $parkingRows, $parkingIds, $loginData, $isHitler) {
+            ->map(function ($staff) use ($rows, $oldRows, $parkingRows, $parkingIds, $loginData, $isHitler) {
 
                 $parking = in_array($staff->id, $parkingIds, true);
                 $row = $parking ? $parkingRows->get($staff->id) : $rows->get($staff->id);
@@ -234,6 +237,19 @@ class StaffRequestsOverview extends Widget
                     'rejected' => (int) ($row->rejected_count ?? 0),
 
                     'links' => self::links($staff->id, $parking),
+                ];
+
+                // «طلبات قديمة»: made before this month, still his (not for the parking accounts)
+                $o = $parking ? null : $oldRows->get($staff->id);
+                $data['old'] = $parking ? null : [
+                    'total' => (int) ($o->total ?? 0),
+                    'approved' => (int) ($o->approved_count ?? 0),
+                    'paused' => (int) ($o->paused_count ?? 0),
+                    'new' => (int) ($o->new_count ?? 0),
+                    'pending' => (int) ($o->pending_count ?? 0),
+                    'delivered' => (int) ($o->delivered_count ?? 0),
+                    'rejected' => (int) ($o->rejected_count ?? 0),
+                    'links' => self::links($staff->id, false, 'old'),
                 ];
 
                 /*

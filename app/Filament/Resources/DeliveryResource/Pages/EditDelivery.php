@@ -195,7 +195,7 @@ class EditDelivery extends EditRecord
 
             \Filament\Notifications\Notification::make()
                 ->title('ممنوع التحويل')
-                ->body('ده طلب هتلر، محدش يقدر يسحبه غير هتلر. باقي التعديلات اتحفظت.')
+                ->body(($record->isParked() ? 'ده طلب مركون في حساب «'.$record->staff?->name.'»' : 'ده طلب هتلر').'، محدش يقدر يسحبه غير هتلر. باقي التعديلات اتحفظت.')
                 ->danger()
                 ->send();
         }

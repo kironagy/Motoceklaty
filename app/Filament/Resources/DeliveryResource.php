@@ -2237,6 +2237,16 @@ Forms\Components\Section::make('الملاحظات')
                     ->toggle()
                     ->query(fn (Builder $query) => $query->where(fn ($q) => \App\Filament\Widgets\StaffRequestsOverview::reachedStaffThisMonth($q))),
 
+                // Owner 2026-11-28: the home page ranking splits this month's requests from older ones
+                Tables\Filters\SelectFilter::make('request_age')
+                    ->label('الطلبات')
+                    ->options(['month' => 'اترفعت الشهر ده', 'old' => 'قديمة (قبل الشهر ده)'])
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        'month' => $query->where('installment_requests.created_at', '>=', now()->startOfMonth()),
+                        'old' => $query->where('installment_requests.created_at', '<', now()->startOfMonth()),
+                        default => $query,
+                    }),
+
                 // A whole month (YYYY-MM) - the home page widget links here with the current month.
                 Tables\Filters\Filter::make('created_month')
                     ->label('شهر التقديم')
@@ -2397,7 +2407,7 @@ Tables\Actions\Action::make('force_delete')
         if (\App\Domain\Applications\RequestTransfer::move($record, $newStaff, $user) === 'asked') {
             Notification::make()
                 ->title('مستني موافقة هتلر')
-                ->body("الطلب #{$record->id} بتاع هتلر، اتبعتله إشعار إنك عايز تحوله لـ {$newStaff->name}. هيتحول أول ما يوافق.")
+                ->body("الطلب #{$record->id} ".($record->isParked() ? 'مركون في حساب «'.$oldStaffName.'»' : 'بتاع هتلر')."، اتبعت لهتلر إشعار إنك عايز تحوله لـ {$newStaff->name}. هيتحول أول ما يوافق.")
                 ->warning()
                 ->send();
 
@@ -2523,7 +2533,7 @@ Tables\Actions\Action::make('force_delete')
         if ($asked > 0) {
             Notification::make()
                 ->title("{$asked} طلب مستني موافقة هتلر")
-                ->body('دي طلبات هتلر، اتبعتله إشعار وهتتحول أول ما يوافق.')
+                ->body('دي طلبات هتلر أو طلبات مركونة (متوقف / مرفوض / موافقه)، اتبعت لهتلر إشعار وهتتحول أول ما يوافق.')
                 ->warning()
                 ->send();
         }

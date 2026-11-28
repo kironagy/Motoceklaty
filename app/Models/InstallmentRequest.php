@@ -12,6 +12,28 @@ class InstallmentRequest extends Model
  use LogsActivity;
   use SoftDeletes;
 
+    /** Owner 2026-11-28: set while «عصفورة» acts for him, so the request's log says so */
+    public static ?string $via = null;
+
+    public function tapActivity(\Spatie\Activitylog\Contracts\Activity $activity, string $eventName): void
+    {
+        if (static::$via) {
+            $activity->properties = collect($activity->properties)->put('via', static::$via);
+        }
+    }
+
+    /** runs $work with every change logged as made through «عصفورة» */
+    public static function viaAsfoora(callable $work): mixed
+    {
+        $before = static::$via;
+        static::$via = 'asfoora';
+        try {
+            return $work();
+        } finally {
+            static::$via = $before;
+        }
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -236,6 +258,13 @@ protected static function booted()
         } elseif (auth('filament')->check()) {
             $model->staff_id = auth('filament')->id();
         }
+
+        // Owner 2026-11-28: «طلبات البوت بتاعت الحاوي بس تترفع طلب جديد» - the owner's own bot
+        // requests skip the first «متوقف»
+        if ($model->bot_hold_at && $model->staff_id && Staff::whereKey($model->staff_id)->where('is_hitler', true)->exists()) {
+            $model->status = 'new_request';
+            $model->bot_hold_at = null;
+        }
     });
 
     // SMS to the customer: his request is under review.
@@ -346,9 +375,19 @@ public static function parkingStaffId(string $status): ?int
     return $email ? Staff::where('email', $email)->value('id') : null;
 }
 
+/** Owner 2026-11-28: held by a parking account (متوقف / متوقف امان / مرفوض / موافقه) */
+public function isParked(): bool
+{
+    $ownerId = $this->getOriginal('staff_id') ?? $this->staff_id;
+    $parking = Staff::whereIn('email', array_column(self::PARKING_ACCOUNTS, 0))->pluck('id')->all();
+
+    return $ownerId !== null && in_array((int) $ownerId, $parking, true);
+}
+
 public function canBeReassignedBy(?Staff $actor): bool
 {
-    return ! $this->isOwnedByHitler() || (bool) $actor?->is_hitler
+    // Owner 2026-11-28: «مش عايز أي حد يسحب من الطلبات المركونة غير هتلر» - parked requests too
+    return ! ($this->isOwnedByHitler() || $this->isParked()) || (bool) $actor?->is_hitler
         // the system parking a request (owner 2026-11-19: from anyone, owner accounts too)
         || ($actor === null && $this->isParkingMove());
 }
