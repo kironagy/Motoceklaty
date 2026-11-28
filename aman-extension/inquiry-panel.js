@@ -35,13 +35,24 @@
     if (!recipe?.steps?.length) return say('error', 'وصفة متابعة الاستعلام لسه ماتعلّمتش. المسؤول يعلّمها من تبويب "تعليم".');
     const { inqBatch } = await store.get('inqBatch');
     if (!inqBatch?.items?.length) return say('error', 'اسحب الطلبات الأول.');
+    const users = $('inqUsers').value.split(/[,،]/).map((u) => u.trim()).filter(Boolean);
+    const repeat = Number($('inqRepeat').value) || 0;
+    const { inqRun: old } = await store.get('inqRun');
     // its own tab, so the uploader keeps its tab (owner: both run together)
     const tab = await chrome.tabs.create({ url: recipe.url, active: false });
+    // owner 2026-11-28: stopped and started again on the same pulled list -> on from the request it stopped at
+    if (resumable(old, inqBatch)) {
+      if (old.tabId && old.tabId !== tab.id) { try { await chrome.tabs.remove?.(old.tabId); } catch { /* already closed */ } }
+      await store.set({ inqRun: {
+        ...old, tabId: tab.id, status: 'running', recipe, step: 0, phase: null, mainText: null, moreRow: null,
+        retried: false, vars: {}, users, repeat, error: null,
+      } });
+      return;
+    }
     await store.set({ inqRun: {
-      tabId: tab.id, status: 'running', recipe, items: inqBatch.items, i: 0, step: 0, round: 1, vars: {},
+      tabId: tab.id, status: 'running', recipe, items: inqBatch.items, i: 0, step: 0, round: 1, vars: {}, batchAt: inqBatch.pulledAt,
       // owner 2026-11-21: old requests were made under another employee's Aman user - he picks whose rows to copy
-      users: $('inqUsers').value.split(/[,،]/).map((u) => u.trim()).filter(Boolean),
-      repeat: Number($('inqRepeat').value) || 0, stats: {}, log: [], startedAt: Date.now(),
+      users, repeat, stats: {}, log: [], startedAt: Date.now(),
     } });
   };
 
@@ -54,11 +65,17 @@
   };
 
   const label = (s) => (s ? (statuses[s] || s) : '');
+  // a stopped run on the list pulled now, with requests left
+  const resumable = (run, batch) => !!run && ['stopped', 'error'].includes(run.status) && !!batch?.pulledAt
+    // a run started before batchAt was kept: the same requests in the same order
+    && (run.batchAt ? run.batchAt === batch.pulledAt : (run.items || []).map((r) => r.id).join() === (batch.items || []).map((r) => r.id).join())
+    && (run.i || 0) > 0 && (run.i || 0) < (run.items || []).length;
 
   function renderBatch(batch, run) {
     const active = run && ['running', 'waiting'].includes(run.status);
     $('inqStart').disabled = !batch?.items?.length;
     $('inqStart').hidden = !!active;
+    $('inqStart').textContent = resumable(run, batch) ? `كمّل من الطلب ${run.i + 1} من ${run.items.length}` : 'ابدأ المتابعة';
     $('inqStop').hidden = !active;
     $('inqPull').disabled = !!active;
     const items = batch?.items || [];
