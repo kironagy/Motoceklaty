@@ -342,6 +342,8 @@ class AmanExtensionController extends Controller
             'result' => 'required|array',
             'user' => 'nullable|array',
             'map' => 'array', 'map.*.text' => 'required|string|max:200',
+            // owner 2026-11-28: a fixed reason typed by hand (e.g. «عميل مرفوض من امان») is written on the request
+            'map.*.reason' => 'nullable|string|max:300',
             // "_more": that status needs more steps on Aman to show its reason (owner 2026-11-21: Aman's
             // "pending" is stopped - one more action shows why: متوقف أمان with the reason, or استعلام عمل)
             'map.*.status' => ['required', Rule::in([...self::INQUIRY_STATUSES, ...array_keys(self::OLD_INQUIRY_STATUSES), '_more'])],

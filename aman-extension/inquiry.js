@@ -456,7 +456,8 @@
           await update('inqRun', (r) => ({ ...r, phase: 'more', step: 0, mainText: text, moreRow: recipe.map.indexOf(row) }));
           continue;
         }
-        await record(item, text || 'مفيش حالة ظهرت', status === '_more' ? null : status, { ref: vars.ref || null });
+        // owner 2026-11-28: a status taught with a fixed reason (e.g. «عميل مرفوض من امان») writes it on the request
+        await record(item, text || 'مفيش حالة ظهرت', status === '_more' ? null : status, { ref: vars.ref || null, reason: (status && status !== '_more' && row?.reason) || null });
         await sleep(1200); // easy on Aman
       }
     } finally {

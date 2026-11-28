@@ -154,6 +154,8 @@
     if (!t.result) return saveMsg('دوس على حالة في صفحة أمان الأول.');
     const map = (t.map || []).filter((m) => m.text?.trim()).map((m) => ({
       text: m.text.trim(), status: m.status,
+      // owner 2026-11-28: the reason typed by hand for this status, written on the request
+      reason: m.status !== MORE ? (m.reason || '').trim() || null : null,
       more: m.status === MORE ? { steps: m.more?.steps || [], reason: m.more?.reason || null, map: (m.more?.map || []).filter((r) => r.text?.trim()) } : null,
     }));
     if (!map.length) return saveMsg('زوّد حالة واحدة على الأقل: دوس "دوس على حالة" وبعدين على الحالة في صفحة أمان.');
@@ -207,8 +209,11 @@
     const recording = t.phase === 'more' && t.row === i;
     card.className = 'scard' + (recording ? ' rec' : '');
     card.innerHTML = '<div class="row"><input type="text" class="mt" placeholder="كلام الحالة عند أمان" style="flex:1">'
-      + `<select class="ms">${statusOptions(m.status, true)}</select><button class="x" title="امسح">✕</button></div>`;
+      + `<select class="ms">${statusOptions(m.status, true)}</select><button class="x" title="امسح">✕</button></div>`
+      + (m.status !== MORE ? '<input type="text" class="mr" placeholder="السبب (اختياري) - يتكتب على الطلب" style="width:100%;margin-top:8px">' : '');
     card.querySelector('.mt').value = m.text || '';
+    const mr = card.querySelector('.mr');
+    if (mr) { mr.value = m.reason || ''; mr.onchange = (e) => editTeach((tt) => { tt.map[i].reason = e.target.value; }); }
     card.querySelector('.mt').onchange = (e) => editTeach((tt) => { tt.map[i].text = e.target.value; });
     card.querySelector('.ms').onchange = (e) => editTeach((tt) => {
       tt.map[i].status = e.target.value;
