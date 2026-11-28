@@ -111,7 +111,6 @@
 
 
         /* owner 2026-11-28: «طلبات قديمة» */
-        .mg-rank-totalrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
         .mg-rank-oldbtn { font: inherit; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px;
             padding: 6px 7px 6px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: .2s;
             border: 1px solid rgba(245,158,11,.45); background: rgba(245,158,11,.1); color: #d97706; }

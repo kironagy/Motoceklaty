@@ -234,6 +234,11 @@
     color: var(--mg-muted);
 }
 
+/* owner 2026-11-28: the number sits over its label and «طلبات قديمة» stays on the same line (phone) */
+.mg-rank-totalrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: nowrap; margin: 18px 0 14px; }
+.mg-rank-totalrow .mg-rank-total { flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; min-width: 0; }
+.mg-rank-totalrow .mg-rank-oldbtn { flex: none; }
+
 /* ---------- how the requests split, as one bar ---------- */
 .mg-rank-bar {
     display: flex;
