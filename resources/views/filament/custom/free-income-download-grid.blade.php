@@ -16,7 +16,11 @@
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
         @foreach($urls as $i => $url)
             <div class="w-full flex flex-col items-center justify-center space-y-2">
-                <img src="{{ $url }}" class="rounded-lg shadow-md border border-gray-700 max-w-full" />
+                @if(preg_match('/\.(mp4|mov|m4v|webm|3gp|3gpp|mkv|avi)$/i', parse_url($url, PHP_URL_PATH) ?? ''))
+                    <video src="{{ $url }}" controls preload="metadata" playsinline class="rounded-lg shadow-md border border-gray-700 max-w-full"></video>
+                @else
+                    <img src="{{ $url }}" class="rounded-lg shadow-md border border-gray-700 max-w-full" />
+                @endif
 
                 <a href="{{ $url }}"
                    download

@@ -173,8 +173,10 @@ class AmanExtensionController extends Controller
         foreach (self::FILE_FIELDS as $field) {
             $value = $req->{$field};
             $paths = is_array($value) ? array_values($value) : (blank($value) ? [] : [$value]);
+            // An income proof video stays on our side: Aman takes photos and PDFs only (owner 2026-11-29).
+            $paths = array_filter($paths, fn ($p) => ! is_string($p) || ! preg_match('/\.(mp4|mov|m4v|webm|3gp|3gpp|mkv|avi)$/i', $p));
             // ID card photos go to Aman as they are: cropping cut cards wrong (owner 2026-11-17).
-            $order[$field] = $paths ? array_map(fn ($i) => route('aman.file', ['upload' => $upload->id, 'field' => $field, 'i' => $i]), array_keys($paths)) : null;
+            $order[$field] = $paths ? array_values(array_map(fn ($i) => route('aman.file', ['upload' => $upload->id, 'field' => $field, 'i' => $i]), array_keys($paths))) : null;
         }
 
         // Smart-transport drivers: income proof photos merged into the two guarantor slots, work address

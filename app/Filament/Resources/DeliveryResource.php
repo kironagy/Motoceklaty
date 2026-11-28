@@ -1474,15 +1474,17 @@ Forms\Components\TextInput::make('work_apartment')
                             ->columnSpan('full'),
 
                         // الرفع (هيفضل زي ما هو)
+                        // Owner 2026-11-29: a video can go here too (up to 500 MB), with a progress bar
                         Forms\Components\FileUpload::make('free_income_proof_images')
-                            ->label('صور إثبات (دخل حر)')
+                            ->label('صور أو فيديو إثبات (دخل حر)')
+                            ->acceptedFileTypes(['image/*', 'video/*'])
        ->orientImagesFromExif()
     ->imageEditor()
     ->imageEditorAspectRatios([
         '3:4',
         '4:5',
     ])
-    ->maxSize(15360)
+    ->maxSize(512000)
     ->imageResizeTargetWidth('1600')
     ->imageResizeMode('contain')
     ->imageResizeUpscale(false)
@@ -1490,7 +1492,6 @@ Forms\Components\TextInput::make('work_apartment')
                             ->directory('installments/free_income_proofs')
                             ->visibility('public')
                             ->multiple()
-                            ->image()
                             ->imagePreviewHeight('120')
                             ->preserveFilenames()
                             ->getUploadedFileNameForStorageUsing(fn($file) => $file->getClientOriginalName())

@@ -8,7 +8,7 @@
 return [
     'temporary_file_upload' => [
         'disk' => null,
-        'rules' => ['required', 'file', 'max:20480'],
+        'rules' => ['required', 'file', 'max:512000'], // 500 MB: income proof videos (owner 2026-11-29)
         'directory' => null,
         'middleware' => 'throttle:240,1',
         'preview_mimes' => [
@@ -16,7 +16,7 @@ return [
             'mov', 'avi', 'wmv', 'mp3', 'm4a',
             'jpg', 'jpeg', 'mpga', 'webp', 'wma',
         ],
-        'max_upload_time' => 15,
+        'max_upload_time' => 60,
         'cleanup' => true,
     ],
 ];
