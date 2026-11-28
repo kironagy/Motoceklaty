@@ -251,10 +251,11 @@
     if (!table) return { missing: true };
     const uc = columnIndex(table, step.userHeader, step.userCol);
     const rc = columnIndex(table, step.refHeader, step.refCol);
-    const mine = dataRows(table).filter((r) => {
-      const u = norm(cellText(r.cells[uc]));
-      return u && wanted.some((w) => u === w || u.includes(w));
-    });
+    const isMe = (td) => { const u = norm(cellText(td)); return u && wanted.some((w) => u === w || u.includes(w)); };
+    let mine = dataRows(table).filter((r) => isMe(r.cells[uc]));
+    // owner 2026-11-28: the name column sat past Aman's horizontal scroll, so the taught "user" cell
+    // was the request number itself and no row ever matched: the name is looked for in the whole row
+    if (!mine.length) mine = dataRows(table).filter((r) => [...r.cells].some(isMe));
     const refs = mine.map((r) => digits(cellText(r.cells[rc])) || cellText(r.cells[rc])).filter(Boolean);
     if (!refs.length) return { none: true };
     return { ref: refs.sort((a, b) => (b.length - a.length) || (b > a ? 1 : -1))[0], count: refs.length };
