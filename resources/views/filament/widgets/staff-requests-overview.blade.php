@@ -112,9 +112,16 @@
 
         /* owner 2026-11-28: «طلبات قديمة» */
         .mg-rank-totalrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-        .mg-rank-oldbtn { font: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; cursor: pointer;
-            border: 1px solid rgba(148,163,184,.35); background: rgba(148,163,184,.12); color: inherit; white-space: nowrap; }
-        .mg-rank-oldbtn:hover { background: rgba(245,158,11,.18); border-color: rgba(245,158,11,.5); }
+        .mg-rank-oldbtn { font: inherit; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px;
+            padding: 6px 7px 6px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: .2s;
+            border: 1px solid rgba(245,158,11,.45); background: rgba(245,158,11,.1); color: #d97706; }
+        .dark .mg-rank-oldbtn { color: #fbbf24; }
+        .mg-rank-oldbtn svg { width: 16px; height: 16px; flex: none; }
+        .mg-rank-oldbtn b { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: #f59e0b; color: #1e1b16; font-size: 13px; text-align: center; }
+        .mg-rank-oldbtn:hover { background: rgba(245,158,11,.18); border-color: rgba(245,158,11,.65); }
+        .mg-rank-oldbtn.on { border-color: rgba(20,184,166,.5); background: rgba(20,184,166,.12); color: #0f766e; }
+        .dark .mg-rank-oldbtn.on { color: #5eead4; }
+        .mg-rank-oldbtn.on b { background: #2dd4bf; }
         [x-cloak] { display: none !important; }
         .staff-total {
             text-align: center;
@@ -767,7 +774,12 @@
                             <span>{{ $age === 'old' ? 'طلب قديم' : (($staff['parking'] ?? false) ? 'طلب معاه' : 'طلب الشهر ده') }}</span>
                         </a>
                         @if (! $staff['parking'])
-                            <button type="button" class="mg-rank-oldbtn" @click="old = ! old" x-text="old ? 'طلبات الشهر ده' : 'طلبات قديمة ({{ (int) ($staff['old']['total'] ?? 0) }})'"></button>
+                            <button type="button" class="mg-rank-oldbtn" :class="{ on: old }" @click="old = ! old">
+                                <svg x-show="! old" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                                <svg x-show="old" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+                                <span x-text="old ? 'الشهر ده' : 'طلبات قديمة'">طلبات قديمة</span>
+                                <b x-text="old ? {{ (int) $staff['total'] }} : {{ (int) ($staff['old']['total'] ?? 0) }}">{{ (int) ($staff['old']['total'] ?? 0) }}</b>
+                            </button>
                         @endif
                         </div>
 
