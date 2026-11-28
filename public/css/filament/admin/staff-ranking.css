@@ -309,9 +309,10 @@
 .mg-rank-stat.paused, .mg-rank-bar .paused       { --s: #64748b; background-color: var(--s); }
 .mg-rank-stat.delivered, .mg-rank-bar .delivered { --s: #14b8a6; background-color: var(--s); }
 .mg-rank-stat.rejected, .mg-rank-bar .rejected   { --s: #ef4444; background-color: var(--s); }
+.mg-rank-stat.transferred, .mg-rank-bar .transferred { --s: #8b5cf6; background-color: var(--s); }
 /* the chips keep a soft fill; only the bar segments are solid */
 .mg-rank-stat.approved, .mg-rank-stat.pending, .mg-rank-stat.new,
-.mg-rank-stat.paused, .mg-rank-stat.delivered, .mg-rank-stat.rejected {
+.mg-rank-stat.paused, .mg-rank-stat.delivered, .mg-rank-stat.rejected, .mg-rank-stat.transferred {
     background-color: color-mix(in srgb, var(--s) 11%, transparent);
 }
 

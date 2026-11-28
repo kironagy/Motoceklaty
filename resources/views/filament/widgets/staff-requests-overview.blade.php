@@ -721,7 +721,11 @@
                             'new' => ['جديد', $staff['new']],
                             'paused' => ['متوقف', $staff['paused']],
                             'delivered' => ['استلم المكنة', $staff['delivered']],
-                            'rejected' => ['مرفوض', $staff['rejected']],
+                            // Owner 2026-11-28: an employee's card shows «رد ادارة» where «مرفوض» was (his rejected
+                            // requests sit with the parking account); the parking cards keep «مرفوض».
+                            ...(($staff['parking'] ?? false)
+                                ? ['rejected' => ['مرفوض', $staff['rejected']]]
+                                : ['transferred' => ['رد ادارة', $staff['transferred'] ?? 0]]),
                         ];
                         $sum = max(1, array_sum(array_column($parts, 1)));
                     @endphp
@@ -761,7 +765,11 @@
                                 'new' => ['جديد', $set['new']],
                                 'paused' => ['متوقف', $set['paused']],
                                 'delivered' => ['استلم المكنة', $set['delivered']],
-                                'rejected' => ['مرفوض', $set['rejected']],
+                                // Owner 2026-11-28: an employee's card shows «رد ادارة» where «مرفوض» was (his rejected
+                                // requests sit with the parking account); the parking cards keep «مرفوض».
+                                ...(($staff['parking'] ?? false)
+                                    ? ['rejected' => ['مرفوض', $set['rejected']]]
+                                    : ['transferred' => ['رد ادارة', $set['transferred'] ?? 0]]),
                             ];
                             $sum = max(1, array_sum(array_column($parts, 1)));
                         @endphp

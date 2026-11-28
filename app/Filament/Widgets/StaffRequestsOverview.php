@@ -55,6 +55,7 @@ class StaffRequestsOverview extends Widget
         'pending' => ['pending', 'work_check'],
         'delivered' => ['delivered'],
         'rejected' => ['rejected'],
+        'transferred' => ['transferred'],
     ];
 
     /** @param  string|null  $age  month = made this month, old = made before it (owner 2026-11-28) */
@@ -132,7 +133,15 @@ class StaffRequestsOverview extends Widget
                         THEN 1
                         ELSE 0
                     END
-                ) as rejected_count
+                ) as rejected_count,
+
+                SUM(
+                    CASE
+                        WHEN status = 'transferred'
+                        THEN 1
+                        ELSE 0
+                    END
+                ) as transferred_count
     ";
 
     protected function buildViewData(): array
@@ -236,6 +245,9 @@ class StaffRequestsOverview extends Widget
 
                     'rejected' => (int) ($row->rejected_count ?? 0),
 
+                    // Owner 2026-11-28: «رد ادارة» takes «مرفوض»'s box on the employees' cards
+                    'transferred' => (int) ($row->transferred_count ?? 0),
+
                     'links' => self::links($staff->id, $parking),
                 ];
 
@@ -249,6 +261,7 @@ class StaffRequestsOverview extends Widget
                     'pending' => (int) ($o->pending_count ?? 0),
                     'delivered' => (int) ($o->delivered_count ?? 0),
                     'rejected' => (int) ($o->rejected_count ?? 0),
+                    'transferred' => (int) ($o->transferred_count ?? 0),
                     'links' => self::links($staff->id, false, 'old'),
                 ];
 
