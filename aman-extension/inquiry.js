@@ -61,7 +61,8 @@
 
   function showBanner() {
     const text = !isTeaching() ? '' : teach.pick ? PICK[teach.pick]
-      : teach.phase === 'more' ? 'بيسجّل خطوات الحالة "' + (teach.map?.[teach.row]?.text || '') + '" لحد ما السبب يظهر' : 'بيسجّل الاختيارات والضغطات بالترتيب';
+      : teach.phase === 'more' ? 'بيسجّل خطوات الحالة "' + (teach.map?.[teach.row]?.text || '') + '" لحد ما السبب يظهر'
+        : teach.rec === false ? 'التسجيل واقف - الخطوات المحفوظة زي ما هي' : 'بيسجّل الاختيارات والضغطات بالترتيب';
     if (!text) { banner?.remove(); banner = null; return; }
     if (!banner) {
       banner = document.createElement('div');
@@ -85,6 +86,7 @@
       map[t.row] = { ...map[t.row], more: { ...mo, steps: list } };
       return { ...t, map };
     }
+    if (t.rec === false) return t; // editing a saved recipe: steps are recorded only when asked
     const steps = [...(t.steps || [])];
     const at = Number.isInteger(t.insertAt) ? t.insertAt : steps.length;
     const last = steps[at - 1];
@@ -225,7 +227,10 @@
     const row = matchRow(recipe.map, text);
     return row ? row.status : null;
   }
-  const matchRow = (map, text) => { const t = norm(text); return (map || []).find((m) => m.text && t.includes(norm(m.text))) || null; };
+  // spaces and punctuation do not count: Aman writes "( No Income)" and "(No Income)" (owner 2026-11-29)
+  const bare = (s) => norm(s).replace(/[^\p{L}\p{N}]+/gu, '');
+  // the longest text that fits wins ("Customer Block" before "Block")
+  const matchRow = (map, text) => { const t = bare(text); return (map || []).filter((m) => m.text && bare(m.text) && t.includes(bare(m.text))).sort((a, b) => bare(b.text).length - bare(a.text).length)[0] || null; };
   // a status's own steps; a recipe from before kept one shared "more"
   const moreOf = (recipe, row) => (row?.more?.steps?.length ? row.more : (row?.status === '_more' && recipe.more?.steps?.length ? recipe.more : null));
 

@@ -122,13 +122,15 @@
     return (base?.map || []).map((m) => ({ ...m, more: m.more || (m.status === MORE && base.more ? { ...blankMore(), ...base.more } : null) }));
   }
 
-  async function startTeach(base) {
+  // owner 2026-11-29: editing a saved recipe (to add statuses) recorded every search the employee then made
+  // by hand on Aman (41 steps), and the follow-up searched nothing. An edit records steps only when asked (rec).
+  async function startTeach(base, rec = true) {
     await loadRecipe();
     const tab = await activeTab();
     if (!tab) return;
     base = base || {};
     await store.set({ inqTeach: {
-      active: true, tabId: tab.id, pick: null, phase: null, row: null, url: base.url || tab.url, steps: base.steps || [],
+      active: true, rec, tabId: tab.id, pick: null, phase: null, row: null, url: base.url || tab.url, steps: base.steps || [],
       user: base.user || null, userText: '', result: base.result || null, lastText: '', map: withRows(base),
     } });
   }
@@ -141,8 +143,9 @@
   $('inqTeachEdit').onclick = async () => {
     await loadRecipe();
     if (!recipe) return alert('مافيش وصفة محفوظة لمتابعة الاستعلام.');
-    startTeach(recipe);
+    startTeach(recipe, false);
   };
+  $('inqRec').onclick = () => editTeach((tt) => { tt.rec = tt.rec === false; });
   $('inqTeachEnd').onclick = async () => { if (confirm('تلغي التعليم من غير ما تحفظ؟')) await store.set({ inqTeach: null }); };
 
   document.querySelectorAll('[data-inqpick]').forEach((b) => b.onclick = async () => {
@@ -294,6 +297,10 @@
     const pickText = { fill: 'دوس على الخانة في صفحة أمان…', user: 'دوس على اسم اليوزر في صفحة أمان…', copy: 'دوس على اسم اليوزر في صف من الجدول…', copy2: 'دلوقتي دوس على رقم الطلب في نفس الصف…', status: 'دوس على الحالة في صفحة أمان…', result: 'دوس على الحالة في صفحة أمان…', reason: 'دوس على السبب في صفحة أمان (الحالة "' + rowName + '")…' }[t.pick];
     $('inqPickMsg').hidden = !pickText;
     $('inqPickMsg').textContent = pickText || '';
+    const rec = t.rec !== false;
+    $('inqRec').textContent = rec ? 'وقّف تسجيل الخطوات' : 'سجّل خطوات جديدة';
+    $('inqRec').className = rec ? '' : 'primary';
+    $('inqRecMsg').textContent = rec ? 'بيسجّل: أي اختيار أو كتابة أو ضغطة في صفحة أمان بتتضاف للخطوات.' : 'التسجيل واقف: الخطوات دي زي ما هي، اشتغل في أمان براحتك.';
     const ol = $('inqSteps');
     ol.innerHTML = '';
     (t.steps || []).forEach((x, i) => ol.appendChild(stepItem(x, i, t.steps, (tt) => tt.steps)));
