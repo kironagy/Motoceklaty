@@ -37,7 +37,9 @@ class InstallmentRequest extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly([
+            // Owner 2026-11-29: a staff edit of any request field shows in «سجل تعديلات الطلب», not only
+            // these few (an employee fixed a paused request's address / ID photos and it left no trace).
+            ->logOnly(array_values(array_unique(array_merge([
                 'status',
                 'checks_report',
                 'customer_action',
@@ -49,7 +51,7 @@ class InstallmentRequest extends Model
                 'applicant_name',
                 'applicant_phone',
                 'notes',
-            ])
+            ], array_keys(\App\Domain\Requests\CustomerEditLog::LABELS)))))
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('installment_request');
