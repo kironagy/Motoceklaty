@@ -196,6 +196,19 @@ class AsfooraTools
                 'parameters' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']], 'required' => ['id']],
             ],
             [
+                'name' => 'system_actions',
+                'description' => 'What happened on the requests in a time window, from the log, each action labelled: تحويل (moved from one employee to another, with from/to names), تغيير حالة (old → new status), تعديل (the fields changed), إنشاء طلب, العميل عدّل. Also: transfer batches (who moved how many to whom, at what minute) and per receiving employee how many different requests reached him, how many were moved away again inside the window, and how many he still holds now. Use it for every "what happened / الحركات الجديدة / مين حوّل / اتحوّل لفلان كام / عمل إيه في اللي اتحوّله" question instead of writing SQL on activity_log.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'from' => ['type' => 'string', 'description' => 'Start, "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" (Cairo). Default: today 00:00.'],
+                    'to' => ['type' => 'string', 'description' => 'End, same format (a bare day = to its end). Default: now.'],
+                    'kind' => ['type' => 'string', 'enum' => ['all', 'transfer', 'status', 'edit', 'created'], 'description' => 'Only this kind of action. Default all.'],
+                    'by_staff' => ['type' => 'string', 'description' => 'Who did it (causer): number, or part of name / email.'],
+                    'to_staff' => ['type' => 'string', 'description' => 'Transfers to this employee only (number, name or email).'],
+                    'from_staff' => ['type' => 'string', 'description' => 'Transfers away from this employee only.'],
+                    'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Only these request numbers.'],
+                ]],
+            ],
+            [
                 'name' => 'request_details',
                 'description' => 'Everything about one request by its number: its fields, the customer, the employee, and its log (who changed what and when).',
                 'parameters' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']], 'required' => ['id']],
@@ -240,6 +253,7 @@ class AsfooraTools
                 'remember' => ['saved' => \App\Models\AsfooraMemory::create(['content' => mb_substr(trim((string) ($args['content'] ?? '')), 0, 1000), 'created_by' => auth()->id()])->id],
                 'forget' => ['deleted' => (bool) \App\Models\AsfooraMemory::whereKey((int) ($args['id'] ?? 0))->delete()],
                 'request_details' => self::details((int) ($args['id'] ?? 0)),
+                'system_actions' => self::actions($args),
                 'run_sql' => ReadOnlyQuery::run((string) ($args['query'] ?? '')),
                 default => ['error' => "Unknown tool {$name}"],
             };
@@ -924,6 +938,159 @@ class AsfooraTools
             ])->all();
 
         return ['request' => $fields, 'log' => $log];
+    }
+
+    /** a staff argument (number, name or email) to the ids it matches */
+    private static function staffIds(?string $staff): ?array
+    {
+        $staff = trim(ltrim(trim((string) $staff), '#'));
+        if ($staff === '') {
+            return null;
+        }
+        if (ctype_digit($staff)) {
+            return [(int) $staff];
+        }
+
+        return \App\Models\Staff::where('name', 'like', '%'.$staff.'%')->orWhere('email', 'like', '%'.$staff.'%')->pluck('id')->all();
+    }
+
+    /**
+     * Owner 2026-11-30: she counted «محمود اتحوّله 10» then «30» when he had got 25 - every time a
+     * different hand-written SQL window, and the log calls a transfer just «updated». Here every
+     * log row is labelled, and transfers are counted per receiver: different requests, the ones
+     * moved away again (a mistake undone), and the ones he still holds.
+     */
+    private static function actions(array $args): array
+    {
+        $at = fn (?string $v, bool $end) => blank($v) ? null
+            : (preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($v)) ? ($end ? Carbon::parse($v)->endOfDay() : Carbon::parse($v)->startOfDay()) : Carbon::parse($v));
+        $from = $at($args['from'] ?? null, false) ?? now()->startOfDay();
+        $to = $at($args['to'] ?? null, true) ?? now();
+        $kind = $args['kind'] ?? 'all';
+        $by = self::staffIds($args['by_staff'] ?? null);
+        $toStaff = self::staffIds($args['to_staff'] ?? null);
+        $fromStaff = self::staffIds($args['from_staff'] ?? null);
+
+        $logs = DB::table('activity_log')
+            ->where('subject_type', InstallmentRequest::class)
+            ->whereBetween('created_at', [$from, $to])
+            ->when($by !== null, fn ($q) => $q->whereIn('causer_id', $by ?: [0]))
+            ->when(! empty($args['ids']), fn ($q) => $q->whereIn('subject_id', array_map('intval', (array) $args['ids'])))
+            ->orderBy('created_at')->orderBy('id')
+            ->limit(5000)
+            ->get(['id', 'subject_id', 'causer_id', 'description', 'event', 'properties', 'created_at']);
+
+        $names = \App\Models\Staff::pluck('name', 'id');
+        $name = fn ($id) => $id === null || $id === '' ? 'غير مسجل' : ($names[(int) $id] ?? '#'.$id);
+        $statusLabel = fn ($s) => DeliveryResource::STATUS_LABELS[$s] ?? (string) $s;
+
+        $rows = [];
+        $transfers = [];
+        foreach ($logs as $log) {
+            $p = json_decode((string) $log->properties, true) ?: [];
+            $new = $p['attributes'] ?? [];
+            $old = $p['old'] ?? [];
+            $moved = array_key_exists('staff_id', $new) && array_key_exists('staff_id', $old) && (int) $new['staff_id'] !== (int) $old['staff_id'];
+            $statusChanged = $log->event !== 'created' && array_key_exists('status', $new) && ($old['status'] ?? null) !== $new['status'];
+
+            $details = [];
+            if ($log->event === 'created' && isset($new['status'])) {
+                $details[] = 'اتعمل بحالة '.$statusLabel($new['status']).(isset($new['staff_id']) ? ' على '.$name($new['staff_id']) : '');
+            }
+            if ($moved) {
+                $details[] = 'تحويل من '.$name($old['staff_id']).' لـ '.$name($new['staff_id']);
+                $transfers[] = ['log' => (int) $log->id, 'request' => (int) $log->subject_id, 'at' => (string) $log->created_at, 'by' => $log->causer_id, 'from' => (int) $old['staff_id'], 'to' => (int) $new['staff_id']];
+            }
+            if ($statusChanged) {
+                $details[] = 'تغيير حالة من '.$statusLabel($old['status'] ?? '').' لـ '.$statusLabel($new['status']);
+            }
+            $fields = array_values(array_filter(array_map(fn ($f) => \App\Domain\Requests\CustomerEditLog::LABELS[$f] ?? null,
+                array_diff(array_keys($new), ['staff_id', 'status', 'status_updated_at', 'status_updated_by', 'updated_at']))));
+            $type = $log->event === 'created' ? 'إنشاء طلب'
+                : ($moved ? 'تحويل' : ($statusChanged ? 'تغيير حالة' : ($log->causer_id === null && ! in_array($log->description, ['updated', 'created'], true) ? 'العميل عدّل' : 'تعديل')));
+            if ($fields && $log->event !== 'created') {
+                $details[] = 'عدّل: '.implode('، ', $fields);
+            }
+            if (! in_array($log->description, ['updated', 'created', 'deleted'], true)) {
+                $details[] = mb_substr((string) $log->description, 0, 200);
+            }
+
+            $wanted = match ($kind) {
+                'transfer' => $moved,
+                'status' => $statusChanged,
+                'created' => $log->event === 'created',
+                'edit' => ! $moved && ! $statusChanged && $log->event !== 'created',
+                default => true,
+            };
+            if ($moved && (($toStaff !== null && ! in_array((int) $new['staff_id'], $toStaff, true)) || ($fromStaff !== null && ! in_array((int) $old['staff_id'], $fromStaff, true)))) {
+                $wanted = false;
+            } elseif (! $moved && ($toStaff !== null || $fromStaff !== null)) {
+                $wanted = false;
+            }
+            if (! $wanted) {
+                continue;
+            }
+
+            $rows[] = [
+                'رقم الطلب' => (int) $log->subject_id,
+                'الوقت' => (string) $log->created_at,
+                'الموظف' => $name($log->causer_id),
+                'الحركة' => $type,
+                'التفاصيل' => implode(' - ', $details) ?: $type,
+                'عن طريق عصفورة' => ($p['via'] ?? null) === 'asfoora' ? 'أيوه' : '',
+            ];
+        }
+
+        $transfers = array_values(array_filter($transfers, fn ($t) => ($toStaff === null || in_array($t['to'], $toStaff, true))
+            && ($fromStaff === null || in_array($t['from'], $fromStaff, true))));
+
+        // one click of «حوّل» = one batch: same doer, same receiver, same minute
+        $batches = collect($transfers)->groupBy(fn ($t) => $t['by'].'|'.$t['to'].'|'.substr($t['at'], 0, 16))
+            ->map(fn ($g) => [
+                'الوقت' => substr($g->first()['at'], 0, 16),
+                'اللي حوّل' => $name($g->first()['by']),
+                'اتحوّلوا لـ' => $name($g->first()['to']),
+                'من' => $g->groupBy('from')->map(fn ($x, $f) => $name($f).' '.$x->count())->implode('، '),
+                'العدد' => $g->pluck('request')->unique()->count(),
+                'الطلبات' => $g->pluck('request')->unique()->values()->all(),
+            ])->values()->all();
+
+        // per receiver: different requests, moved away again later in the window, still his now
+        $all = DB::table('activity_log')->where('subject_type', InstallmentRequest::class)->whereBetween('created_at', [$from, $to])
+            ->whereIn('subject_id', collect($transfers)->pluck('request')->unique()->all() ?: [0])
+            ->whereRaw("json_extract(properties, '$.attributes.staff_id') is not null")
+            ->orderBy('id')->get(['id', 'subject_id', 'properties']);
+        $current = InstallmentRequest::withTrashed()->whereIn('id', collect($transfers)->pluck('request')->unique()->all() ?: [0])
+            ->get(['id', 'staff_id', 'status'])->keyBy('id');
+        $received = collect($transfers)->groupBy('to')->map(function ($g, $to) use ($all, $current, $name, $statusLabel) {
+            $ids = $g->pluck('request')->unique()->values();
+            $movedAway = $ids->filter(function ($id) use ($g, $all, $to) {
+                $lastIn = $g->where('request', $id)->max('log');
+
+                return $all->where('subject_id', $id)->contains(fn ($l) => (int) $l->id > $lastIn
+                    && (int) (json_decode((string) $l->properties, true)['attributes']['staff_id'] ?? 0) !== (int) $to);
+            })->values();
+            $still = $ids->filter(fn ($id) => (int) ($current[$id]->staff_id ?? 0) === (int) $to)->values();
+
+            return [
+                'الموظف' => $name($to),
+                'طلبات مختلفة اتحوّلتله' => $ids->count(),
+                'اتنقلت منه تاني في نفس الفترة' => $movedAway->count(),
+                'أرقام اللي اتنقلت منه تاني' => $movedAway->all(),
+                'لسه معاه دلوقتي' => $still->count(),
+                'حالة اللي معاه دلوقتي' => $still->groupBy(fn ($id) => $statusLabel($current[$id]->status))->map->count()->all(),
+            ];
+        })->values()->all();
+
+        return [
+            'from' => $from->format('Y-m-d H:i'),
+            'to' => $to->format('Y-m-d H:i'),
+            'total_actions' => count($rows),
+            'by_kind' => collect($rows)->countBy('الحركة')->all(),
+            'transfer_batches' => $batches,
+            'received_by_staff' => $received,
+            'rows' => array_slice($rows, 0, self::LIST_LIMIT),
+        ];
     }
 
     /** Owner 2026-11-26: «محمود» is hefny (mahmoud@...) - a number, a name or a login email all find him. */

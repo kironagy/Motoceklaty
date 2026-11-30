@@ -602,6 +602,47 @@ class AsfooraTest extends TestCase
         $this->assertStringContainsString("#{$hefny->id}: hefny - mahmoud@gmail.com", \App\Domain\Asfoora\AsfooraAgent::staffDirectory());
     }
 
+    /** Live 2026-11-29: «محمود اتحوّله كام؟» - 10, then 30, when 25 had reached him; a move undone is not his. */
+    public function test_transfers_are_counted_per_receiver_without_the_ones_moved_back(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $owner = $this->staff(['is_hitler' => true, 'name' => 'El Hawi']);
+        $parked = $this->staff(['name' => 'متوقف', 'is_admin' => false, 'is_super_admin' => false]);
+        $to = $this->staff(['name' => 'Mahmoud', 'is_admin' => false, 'is_super_admin' => false]);
+        $this->requests(5, 'paused', $parked->id);
+        $ids = DB::table('installment_requests')->orderBy('id')->pluck('id')->all();
+        $tools = \App\Domain\Asfoora\AsfooraTools::class;
+        $this->actingAs($owner, 'filament');
+
+        $tools::call('transfer_requests', ['ids' => [$ids[0], $ids[1]], 'to_staff' => $to->id]);
+        $tools::call('transfer_requests', ['ids' => [$ids[1]], 'to_staff' => $parked->id]); // a mistake, moved back
+        $tools::call('transfer_requests', ['ids' => [$ids[2], $ids[3]], 'to_staff' => $to->id]);
+
+        $r = $tools::call('system_actions', ['to_staff' => (string) $to->id]);
+        $got = $r['received_by_staff'][0] ?? [];
+        $this->assertSame(4, $got['طلبات مختلفة اتحوّلتله'] ?? null, json_encode($r, JSON_UNESCAPED_UNICODE));
+        $this->assertSame([$ids[1]], $got['أرقام اللي اتنقلت منه تاني']);
+        $this->assertSame(3, $got['لسه معاه دلوقتي']);
+        $this->assertSame('El Hawi', $r['transfer_batches'][0]['اللي حوّل']);
+        $this->assertSame('تحويل من متوقف لـ Mahmoud', $r['rows'][0]['التفاصيل']);
+
+        $all = $tools::call('system_actions', []);
+        $this->assertSame(5, $all['by_kind']['تحويل'] ?? null);
+        $this->assertStringContainsString('تحويل من Mahmoud لـ متوقف', json_encode($all['rows'], JSON_UNESCAPED_UNICODE));
+    }
+
+    /** Live 2026-11-29: she took El Hawi, the one asking, for somebody else. */
+    public function test_she_knows_who_is_asking(): void
+    {
+        $owner = $this->staff(['is_hitler' => true, 'name' => 'El Hawi']);
+        $chat = AsfooraChat::create(['staff_id' => $owner->id]);
+        $fake = new FakeAiProvider;
+        $this->app->instance(AiProvider::class, $fake);
+        $this->say($fake, ['تمام']);
+        app(AsfooraAgent::class)->answer($chat, 'مين أنا؟');
+        $this->assertStringContainsString("اللي بيكلمك دلوقتي: El Hawi (موظف #{$owner->id}", $fake->lastRequest()?->system ?? '');
+    }
+
     /** Owner 2026-11-27: «غيّر / حوّل / نزّل خصم» - she does it at once, as him, and never from a watch. */
     public function test_her_actions_change_statuses_move_requests_and_add_deductions_as_the_owner(): void
     {
