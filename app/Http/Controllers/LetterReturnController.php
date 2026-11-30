@@ -31,21 +31,12 @@ class LetterReturnController extends Controller
                 ->whereNotNull('sold_at')->whereNull('returned_at')
                 ->update(['returned_at' => now()]);
 
+            // The machine goes back to stock as a clean piece: the returned buyer and money stay on the returned row only.
             InventoryItem::create([
                 'inventory_id'      => $letter->inventory_id,
                 'chassis_image'     => $letter->chassis_image,
                 'engine_image'      => $letter->engine_image,
-                'customer_id_image' => $letter->customer_id_image,
                 'color'             => $letter->color,
-                'customer_name'     => $letter->customer_name,
-                'national_id'       => $letter->national_id,
-                'phone'             => $letter->phone,
-                'address'           => $letter->address,
-                'cash'              => $letter->cash,
-                'limit'             => $letter->limit,
-                'admin_fees'        => $letter->admin_fees,
-                'paid'              => $letter->paid,
-                'remaining'         => $letter->remaining,
                 'chassis_number'    => $letter->chassis_number,
                 'engine_number'     => $letter->engine_number,
             ]);

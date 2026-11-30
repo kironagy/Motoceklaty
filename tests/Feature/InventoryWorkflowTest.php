@@ -84,6 +84,27 @@ class InventoryWorkflowTest extends TestCase
         $this->assertSame(0, InventoryItem::whereNotNull('sold_at')->whereNull('returned_at')->count());
     }
 
+    /** Owner 2026-11-30: reselling a returned machine opened with the old buyer's data and crashed (500) on the card photo. */
+    public function test_a_returned_machine_resells_without_the_old_buyer(): void
+    {
+        $letter = $this->stock->sell($this->machine, [...$this->saleData(), 'customer_id_image' => 'customer-id/old.jpg']);
+        $this->post(route('letters.return', $letter))->assertRedirect();
+        $back = $this->stock->available($this->machine->id)->sole();
+        $this->assertNull($back->customer_name);
+        $this->assertNull($back->customer_id_image);
+
+        // A row returned before this fix still holds the old buyer: the form must not take it.
+        $back->update(['customer_name' => 'Old Buyer', 'customer_id_image' => 'customer-id/old.jpg']);
+        Livewire::test(ListInventories::class)->mountTableAction('sell', $this->machine)
+            ->setTableActionData(['warehouse_id' => $this->warehouse->id])
+            ->setTableActionData(['inventory_item_id' => $back->id])
+            ->assertTableActionDataSet(['chassis_number' => 'CH-1', 'customer_name' => null])
+            ->setTableActionData(['customer_name' => 'New Buyer', 'phone' => '01000000001'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+        $this->assertSame('New Buyer', Letter::sole()->customer_name);
+    }
+
     public function test_stale_edit_cannot_restore_or_overwrite_a_sold_piece(): void
     {
         $state = $this->stock->formState($this->machine);

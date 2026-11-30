@@ -80,7 +80,9 @@ class InventoryResource extends Resource
                             ->mapWithKeys(fn ($item) => [$item->id => 'شاسيه: ' . ($item->chassis_number ?: 'غير مسجل') . ' • ماتور: ' . ($item->engine_number ?: 'غير مسجل') . ' • ' . $item->color . ' • #' . $item->id]))
                         ->afterStateUpdated(function ($state, Machine $record, Forms\Set $set) {
                             $item = app(InventoryStock::class)->available($record->id)->find($state);
-                            foreach (InventoryStock::SALE_FIELDS as $field) $set($field, $item?->{$field});
+                            // Only the piece's own numbers come from the item: a returned machine still carries the old buyer, who is not this sale's customer.
+                            foreach (InventoryStock::SALE_FIELDS as $field) $set($field, in_array($field, ['chassis_number', 'engine_number'], true) ? $item?->{$field} : null);
+                            $set('customer_id_image', []);
                         }),
                     TextInput::make('chassis_number')->label('رقم الشاسيه')->required()->maxLength(255),
                     TextInput::make('engine_number')->label('رقم الماتور')->required()->maxLength(255),
