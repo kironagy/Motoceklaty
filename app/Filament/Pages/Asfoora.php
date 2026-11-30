@@ -45,6 +45,12 @@ class Asfoora extends Page
 
     public ?array $attached = null;
 
+    /** Owner 2026-11-30: what he picks with 📎 - sheets as before, photos for a request he files through her */
+    public $uploads = [];
+
+    /** photos waiting to go with his next message: [{media_id, name, url}] */
+    public array $images = [];
+
     /** an answer is being made - the page polls and the composer waits */
     public bool $thinking = false;
 
@@ -68,6 +74,44 @@ class Asfoora extends Page
         $path = $this->sheet->storeAs('asfoora-files', \Illuminate\Support\Str::uuid().'.'.(str_ends_with(strtolower($name), '.csv') ? 'csv' : 'xlsx'), \App\Domain\Asfoora\SheetFile::DISK);
         $this->attached = ['name' => mb_substr($name, 0, 120), 'path' => $path];
         $this->sheet = null;
+    }
+
+    public function updatedUploads(): void
+    {
+        $this->validate(['uploads.*' => 'file|max:15360|mimes:xlsx,csv,txt,jpg,jpeg,png,webp,pdf']);
+        foreach ((array) $this->uploads as $file) {
+            $name = (string) $file->getClientOriginalName();
+            $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            if (in_array($ext, ['xlsx', 'csv', 'txt'], true)) {
+                $this->sheet = $file;
+                $this->updatedSheet();
+
+                continue;
+            }
+            if (count($this->images) >= 15) {
+                break;
+            }
+            $mime = (string) $file->getMimeType();
+            $path = $file->storeAs('asfoora-uploads/'.auth()->id(), Str::random(32).'.'.($file->guessExtension() ?: $ext ?: 'jpg'), \App\Domain\Asfoora\RequestDraft::DISK);
+            $media = MessageMedia::create([
+                'message_id' => null,
+                'media_type' => str_starts_with($mime, 'image/') ? 'image' : 'document',
+                'mime' => $mime,
+                'disk' => \App\Domain\Asfoora\RequestDraft::DISK,
+                'path' => $path,
+                'size' => $file->getSize(),
+                'sha256' => hash_file('sha256', $file->getRealPath()),
+                'original_filename' => mb_substr($name, 0, 200),
+                'analysis' => ['source' => 'asfoora', 'staff_id' => auth()->id()],
+            ]);
+            $this->images[] = ['media_id' => $media->id, 'name' => mb_substr($name, 0, 80), 'url' => Storage::disk(\App\Domain\Asfoora\RequestDraft::DISK)->url($path), 'pdf' => $mime === 'application/pdf'];
+        }
+        $this->uploads = [];
+    }
+
+    public function removeImage(int $mediaId): void
+    {
+        $this->images = array_values(array_filter($this->images, fn ($i) => (int) $i['media_id'] !== $mediaId));
     }
 
     public function removeAttachment(): void
@@ -112,6 +156,9 @@ class Asfoora extends Page
         if ($question === '' && $this->attached) {
             $question = 'شوفي الشيت ده';
         }
+        if ($question === '' && $this->images) {
+            $question = 'دي صور الطلب';
+        }
         if ($question === '') {
             return;
         }
@@ -122,6 +169,17 @@ class Asfoora extends Page
         $this->question = '';
         $meta = $this->attached ? ['file' => $this->attached] : [];
         $this->attached = null;
+
+        // photos: only the ones he uploaded himself here go on his request
+        if ($this->images) {
+            $medias = MessageMedia::whereIn('id', array_column($this->images, 'media_id'))->get()
+                ->filter(fn ($m) => ($m->analysis['source'] ?? null) === 'asfoora' && (int) ($m->analysis['staff_id'] ?? 0) === (int) auth()->id());
+            if ($medias->isNotEmpty()) {
+                \App\Domain\Asfoora\RequestDraft::addMedia(\App\Domain\Asfoora\RequestDraft::open($chat->id, (int) auth()->id()), $medias->all());
+                $meta['images'] = array_values(array_filter($this->images, fn ($i) => $medias->contains('id', $i['media_id'])));
+            }
+            $this->images = [];
+        }
 
         // the answer is made after this response is sent (FPM finishes the request first), so a
         // question needing many lookups never hits the web timeout; the page polls until it is in

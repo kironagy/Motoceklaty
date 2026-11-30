@@ -24,6 +24,9 @@ class AsfooraTools
     /** the chat being answered - its uploaded sheet is the one the sheet tools read */
     public static ?int $chatId = null;
 
+    /** the answer being made - a request is filed only after a summary shown in an earlier answer */
+    public static ?int $answerId = null;
+
     public static function uploadedFile(): ?array
     {
         if (! self::$chatId) {
@@ -209,6 +212,31 @@ class AsfooraTools
                 ]],
             ],
             [
+                'name' => 'request_draft',
+                'description' => 'The request he is filing through you in this chat ("عايز أرفع طلب"): what is filled, the photos he sent (already read: what each one is, where it went, what is on it), what is missing, warnings, blockers, complete. Call it to start one, after every change, and before you show him the summary. new=true starts a fresh one (drops the open one); cancel=true drops it.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'new' => ['type' => 'boolean'],
+                    'cancel' => ['type' => 'boolean'],
+                ]],
+            ],
+            [
+                'name' => 'request_draft_update',
+                'description' => 'Writes what he told you into the request: fields by column name, photos moved to another place or removed, and the employee it is filed for (default: him). Values are checked; errors come back per field - tell him.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'fields' => ['type' => 'object', 'description' => 'Column => value. Columns: '.implode(', ', array_map(fn ($k, $l) => "{$k} ({$l})", array_keys(RequestDraft::FIELDS), RequestDraft::FIELDS)).'. machine_id takes the machine name or number; installment_type the system name; work_status employee|pension|self_employed|no_income_proof (موظف/صاحب معاش/صاحب نشاط/دخل حر). An empty value clears it.'],
+                    'files' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                        'media_id' => ['type' => 'integer'],
+                        'slot' => ['type' => 'string', 'description' => 'One of: '.implode(', ', array_map(fn ($k, $v) => "{$k} ({$v[0]})", array_keys(RequestDraft::SLOTS), RequestDraft::SLOTS)).', or remove.'],
+                    ], 'required' => ['media_id', 'slot']]],
+                    'staff' => ['type' => 'string', 'description' => 'The employee the request is filed for, when he names one (number or name).'],
+                ]],
+            ],
+            [
+                'name' => 'request_draft_submit',
+                'description' => 'FILES the request now, as if he filed it from the requests page (the customer gets the usual «طلبك قيد المراجعة» SMS). Only when his latest message confirms the summary you showed him in your previous answer («ارفع»، «تمام ارفعه») - never in the same answer that shows the summary, never from a watch.',
+                'parameters' => ['type' => 'object', 'properties' => new \stdClass],
+            ],
+            [
                 'name' => 'request_details',
                 'description' => 'Everything about one request by its number: its fields, the customer, the employee, and its log (who changed what and when).',
                 'parameters' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']], 'required' => ['id']],
@@ -254,6 +282,9 @@ class AsfooraTools
                 'forget' => ['deleted' => (bool) \App\Models\AsfooraMemory::whereKey((int) ($args['id'] ?? 0))->delete()],
                 'request_details' => self::details((int) ($args['id'] ?? 0)),
                 'system_actions' => self::actions($args),
+                'request_draft' => self::draft($args),
+                'request_draft_update' => self::draftUpdate($args),
+                'request_draft_submit' => self::draftSubmit(),
                 'run_sql' => ReadOnlyQuery::run((string) ($args['query'] ?? '')),
                 default => ['error' => "Unknown tool {$name}"],
             };
@@ -938,6 +969,49 @@ class AsfooraTools
             ])->all();
 
         return ['request' => $fields, 'log' => $log];
+    }
+
+    /** Owner 2026-11-30: a request filed through her - see RequestDraft. */
+    private static function draft(array $args): array
+    {
+        $chat = \App\Models\AsfooraChat::find(self::$chatId);
+        if (! $chat) {
+            return ['error' => 'No chat'];
+        }
+        $draft = RequestDraft::current($chat->id);
+        if (($args['cancel'] ?? false) || ($args['new'] ?? false)) {
+            $draft?->update(['status' => 'cancelled']);
+            if ($args['cancel'] ?? false) {
+                return ['cancelled' => (bool) $draft];
+            }
+            $draft = null;
+        }
+        $draft ??= RequestDraft::open($chat->id, $chat->staff_id);
+
+        return RequestDraft::state($draft);
+    }
+
+    private static function draftUpdate(array $args): array
+    {
+        $chat = \App\Models\AsfooraChat::find(self::$chatId);
+        if (! $chat) {
+            return ['error' => 'No chat'];
+        }
+        $draft = RequestDraft::open($chat->id, $chat->staff_id);
+        $result = RequestDraft::update($draft, (array) ($args['fields'] ?? []), (array) ($args['files'] ?? []), $args['staff'] ?? null);
+
+        return $result + ['state' => RequestDraft::state($draft->fresh(), false)];
+    }
+
+    private static function draftSubmit(): array
+    {
+        $actor = self::actor();
+        $draft = RequestDraft::current((int) self::$chatId);
+        if (! $draft) {
+            return ['error' => 'مفيش طلب مفتوح في المحادثة دي'];
+        }
+
+        return RequestDraft::submit($draft, $actor);
     }
 
     /** a staff argument (number, name or email) to the ids it matches */

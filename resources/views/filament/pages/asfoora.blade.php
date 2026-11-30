@@ -100,6 +100,12 @@
         .mg-asf-attached { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 0 8px 6px; padding: 5px 12px; border-radius: 999px; font-size: 12.5px;
             background: rgba(56, 189, 248, .12); border: 1px solid rgba(56, 189, 248, .35); }
         .mg-asf-attached button { color: var(--mute); }
+        .mg-asf-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .mg-asf-thumbs img, .mg-asf-chip img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; display: block; }
+        .mg-asf-pdf { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; font-size: 12px; font-weight: 700; background: rgba(239, 68, 68, .15); color: #ef4444; }
+        .mg-asf-pending { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; }
+        .mg-asf-chip { position: relative; }
+        .mg-asf-chip button { position: absolute; top: -6px; inset-inline-end: -6px; width: 20px; height: 20px; border-radius: 999px; font-size: 11px; background: #111827; color: #fff; }
         .mg-asf-act { margin-top: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid rgba(245, 158, 11, .45);
             background: linear-gradient(160deg, rgba(245, 158, 11, .1), rgba(45, 212, 191, .05)); }
         .mg-asf-act.applied { border-color: rgba(34, 197, 94, .5); background: rgba(34, 197, 94, .07); }
@@ -279,7 +285,7 @@
                 @foreach ($messages as $m)
                     @if ($m->role === 'user')
                         <div class="mg-asf-msg me" wire:key="m-{{ $m->id }}">
-                            <div class="mg-asf-bubble">{{ $m->content }}@if (isset($m->meta['file']))<span class="mg-asf-file">📎 {{ $m->meta['file']['name'] }}</span>@endif</div>
+                            <div class="mg-asf-bubble">{{ $m->content }}@if (isset($m->meta['file']))<span class="mg-asf-file">📎 {{ $m->meta['file']['name'] }}</span>@endif@if (! empty($m->meta['images']))<span class="mg-asf-thumbs">@foreach ($m->meta['images'] as $img)<a href="{{ $img['url'] }}" target="_blank" rel="noopener">@if ($img['pdf'] ?? false)<span class="mg-asf-pdf">PDF</span>@else<img src="{{ $img['url'] }}" alt="{{ $img['name'] }}" loading="lazy">@endif</a>@endforeach</span>@endif</div>
                         </div>
                     @elseif ($m->meta['pending'] ?? false)
                         <div class="mg-asf-msg ai" wire:key="m-{{ $m->id }}-pending">
@@ -374,10 +380,17 @@
                 @if ($attached)
                     <div class="mg-asf-attached">📎 {{ $attached['name'] }} <button type="button" wire:click="removeAttachment" title="شيل الملف">✕</button></div>
                 @endif
-                <div class="mg-asf-attached" wire:loading.flex wire:target="sheet">⏳ بيرفع الشيت…</div>
+                @if ($images)
+                    <div class="mg-asf-pending">
+                        @foreach ($images as $img)
+                            <span class="mg-asf-chip">@if ($img['pdf'] ?? false)<span class="mg-asf-pdf">PDF</span>@else<img src="{{ $img['url'] }}" alt="">@endif<button type="button" wire:click="removeImage({{ $img['media_id'] }})" title="شيل الصورة">✕</button></span>
+                        @endforeach
+                    </div>
+                @endif
+                <div class="mg-asf-attached" wire:loading.flex wire:target="sheet,uploads">⏳ بيرفع…</div>
                 <form class="mg-asf-box" x-on:submit.prevent="send()">
-                    <input type="file" x-ref="file" class="hidden" accept=".xlsx,.csv" wire:model="sheet">
-                    <button type="button" class="mg-asf-ico mg-asf-mic" x-show="! recording" x-on:click="$refs.file.click()" :disabled="busy" title="ارفع شيت إكسيل">
+                    <input type="file" x-ref="file" class="hidden" accept=".xlsx,.csv,image/jpeg,image/png,image/webp,application/pdf" multiple wire:model="uploads">
+                    <button type="button" class="mg-asf-ico mg-asf-mic" x-show="! recording" x-on:click="$refs.file.click()" :disabled="busy" title="ارفع شيت إكسيل أو صور طلب">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/></svg>
                     </button>
                     <template x-if="! recording">
@@ -395,7 +408,7 @@
                         <svg x-show="! recording" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
                         <svg x-show="recording" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5v6.6L15 12 3 13.9z" transform="scale(-1,1) translate(-24,0)"/></svg>
                     </button>
-                    <button type="submit" class="mg-asf-ico mg-asf-send" x-show="! recording" :disabled="busy || (! text.trim() && ! $wire.attached)" title="ابعت">
+                    <button type="submit" class="mg-asf-ico mg-asf-send" x-show="! recording" :disabled="busy || (! text.trim() && ! $wire.attached && ! $wire.images.length)" title="ابعت">
                         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5v6.6L15 12 3 13.9z" transform="scale(-1,1) translate(-24,0)"/></svg>
                     </button>
                 </form>
@@ -423,7 +436,7 @@
                 bottom() { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); },
                 grow() { const t = this.$refs.input; if (! t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; },
                 send(preset = null) {
-                    const q = (preset ?? this.text).trim() || (this.$wire.attached ? 'شوفي الشيت ده' : '');
+                    const q = (preset ?? this.text).trim() || (this.$wire.attached ? 'شوفي الشيت ده' : (this.$wire.images.length ? 'دي صور الطلب' : ''));
                     if (! q || this.busy) return;
                     this.pending = q; this.text = '';
                     this.$nextTick(() => { this.grow(); this.bottom(); });
