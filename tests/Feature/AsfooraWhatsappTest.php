@@ -128,6 +128,25 @@ class AsfooraWhatsappTest extends TestCase
         $this->assertStringContainsString('ما اتنفذش أي أمر', $this->sent()[0][1]['message']);
     }
 
+    /** Owner 2026-12-01: «عايز اقدر اكلم عصفوره برايفت» */
+    public function test_a_listed_number_talks_to_her_privately(): void
+    {
+        $fake = (new FakeAiProvider())->queue(new AiResponse(['أيوه يا El Hawi'], [], 'STOP', ['total_tokens' => 1], 'bormaa:test', null, 1));
+        $this->app->instance(AiProvider::class, $fake);
+
+        $this->postJson('/api/whatsapp/incoming-message', ['bot_id' => (string) $this->bot->id, 'wa_message_id' => $this->bot->id.'_P1', 'chat_jid' => '5551@lid',
+            'customer_jid' => '201012345678@s.whatsapp.net', 'timestamp' => time(), 'type' => 'text', 'text' => 'إيه أخبار الطلبات؟'], ['X-BOT-TOKEN' => 'tok'])
+            ->assertJson(['asfoora' => 'asked']);
+        $this->app->terminate();
+
+        $chat = AsfooraChat::sole();
+        $this->assertSame(['5551@lid', 'واتساب خاص'], [$chat->whatsapp_jid, $chat->title]);
+        $this->assertStringContainsString('الواتساب الخاص', $fake->lastRequest()->system);
+        [[, $body]] = $this->sent();
+        $this->assertSame(['5551@lid', $this->bot->id.'_P1', true], [$body['jid'], $body['quoted_message'], $body['instant']]);
+        $this->assertSame(0, WhatsappConversation::count());
+    }
+
     public function test_a_customer_bot_in_a_group_does_nothing(): void
     {
         $this->bot->update(['mode' => 'live']);
@@ -150,8 +169,9 @@ class AsfooraWhatsappTest extends TestCase
     public function test_her_number_never_takes_customers(): void
     {
         $this->postJson('/api/whatsapp/incoming-message', ['bot_id' => (string) $this->bot->id, 'wa_message_id' => 'P1', 'chat_jid' => '201011111111@s.whatsapp.net',
-            'timestamp' => time(), 'type' => 'text', 'text' => 'عايز موتوسيكل'], ['X-BOT-TOKEN' => 'tok'])->assertJson(['ignored' => 'asfoora']);
+            'timestamp' => time(), 'type' => 'text', 'text' => 'عايز موتوسيكل'], ['X-BOT-TOKEN' => 'tok'])->assertJson(['asfoora' => 'denied']);
         $this->assertSame(0, WhatsappConversation::count());
+        $this->assertSame([], $this->sent());
 
         // the system writing to a customer never picks her number
         $this->assertNull(DirectWhatsapp::conversation('201011111111'));

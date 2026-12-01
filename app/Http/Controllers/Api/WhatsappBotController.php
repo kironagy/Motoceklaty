@@ -17,7 +17,8 @@ class WhatsappBotController extends Controller
 
         // Owner 2026-12-01: «عصفورة»'s own number never talks to customers - its private chats are not conversations
         if (\App\Domain\Asfoora\AsfooraWhatsapp::isAsfooraBot($request->input('bot_id'))) {
-            return response()->json(['ok' => true, 'ignored' => 'asfoora']);
+            // only the numbers listed on her bot are answered; anyone else gets nothing
+            return response()->json(['ok' => true, 'asfoora' => \App\Domain\Asfoora\AsfooraWhatsapp::receivePrivate($request->all())]);
         }
 
         $result = $ingestion->ingest($request->all());

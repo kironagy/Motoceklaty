@@ -96,7 +96,7 @@ class AsfooraAgent
                 $response = $this->ai->chat(new AiRequest(
                     purpose: 'asfoora',
                     label: 'asfoora',
-                    system: $this->system($asker, filled($chatRow?->whatsapp_jid)),
+                    system: $this->system($asker, $chatRow?->whatsapp_jid),
                     contents: $contents,
                     tools: AsfooraTools::declarations(),
                     // the last round must answer with what it has
@@ -273,15 +273,20 @@ class AsfooraAgent
             ->implode("\n        ");
     }
 
-    /** Owner 2026-12-01: she answers him in the staff WhatsApp group, where everyone reads it */
-    private function whatsappNote(bool $group): string
+    /** Owner 2026-12-01: she answers him on WhatsApp - in the staff group (everyone reads it) or privately */
+    private function whatsappNote(?string $jid): string
     {
-        return $group ? <<<'TXT'
-        إنت دلوقتي بترد في جروب الشغل على واتساب (هو عمل لك منشن)، والموظفين بيقروا ردك. ردك بيوصل رسالة واتساب: قصير، من غير جداول طويلة (الجدول بيوصل معاه ملف إكسيل لوحده)، ومفيش أزرار. لو جهّزت تغيير محتاج تأكيده، قوله يرد عليك بـ «نفّذ» أو «الغي» بدل الزرار. لو آخر سطر في سؤاله «[بيرد في جروب الشغل على رسالة ...]» يبقى بيسألك عن الرسالة دي.
-        TXT : '';
+        if (blank($jid)) {
+            return '';
+        }
+        $where = str_ends_with($jid, '@g.us')
+            ? 'إنت دلوقتي بترد في جروب الشغل على واتساب (هو عمل لك منشن)، والموظفين بيقروا ردك.'
+            : 'إنت دلوقتي بترد عليه على الواتساب الخاص بتاعك (رسالة منه ليكي لوحده).';
+
+        return $where.' ردك بيوصل رسالة واتساب: قصير، من غير جداول طويلة (الجدول بيوصل معاه ملف إكسيل لوحده)، ومفيش أزرار. لو جهّزت تغيير محتاج تأكيده، قوله يرد عليك بـ «نفّذ» أو «الغي» بدل الزرار. لو آخر سطر في سؤاله «[بيرد ... على رسالة ...]» يبقى بيسألك عن الرسالة دي.';
     }
 
-    private function system(?\App\Models\Staff $asker = null, bool $whatsappGroup = false): string
+    private function system(?\App\Models\Staff $asker = null, ?string $whatsappJid = null): string
     {
         // Live 2026-11-29: she took El Hawi for someone else and told him the moves «مش منك»
         $who = $asker ? "اللي بيكلمك دلوقتي: {$asker->name} (موظف #{$asker->id}، {$asker->email}). أي حاجة في السجل باسمه أو برقمه هي حاجة هو عملها بنفسه («أنا حوّلت» = causer_id {$asker->id})." : '';
@@ -299,7 +304,7 @@ class AsfooraAgent
         كل التواريخ في قاعدة البيانات بتوقيت القاهرة. ساعة قاعدة البيانات مختلفة، فما تستخدمش NOW() ولا CURDATE() ولا CURRENT_DATE - اكتب التاريخ نفسه.
 
         {$who}
-        {$this->whatsappNote($whatsappGroup)}
+        {$this->whatsappNote($whatsappJid)}
 
         القواعد:
         - كل رقم أو اسم بتقوله لازم يكون جاي من أداة نادتها دلوقتي. ما تخمنش ولا تكمّل من عندك. لو مفيش بيانات قول كده.

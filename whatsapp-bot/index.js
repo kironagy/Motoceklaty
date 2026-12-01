@@ -893,6 +893,14 @@ function recoverHistory(sock, botId, messages, syncType) {
     }
 }
 
+/** she saw it: 👀 on his message, read, and «typing…» until her answer goes out */
+function asfooraOnIt(sock, botId, msg) {
+    const jid = msg.key.remoteJid;
+    (sock.sendInstant || sock.sendMessage)(jid, { react: { text: '👀', key: msg.key } }).catch(() => {});
+    sock.readMessages([msg.key]).catch(() => {});
+    startTyping(sock, botId, jid);
+}
+
 /** «typing…» in a chat until a message is sent there (or 3 minutes): WhatsApp drops it after ~10 s, so it is renewed */
 const typingTimers = new Map();
 
@@ -954,8 +962,7 @@ async function forwardAsfooraMention(sock, botId, msg) {
 
         // Owner 2026-12-01: «مش بيبان عندي أي حاجة» - she marks his message 👀 and types until her answer goes out
         if (response?.data?.result === 'asked') {
-            sock.sendMessage(msg.key.remoteJid, { react: { text: '👀', key: msg.key } }).catch(() => {});
-            startTyping(sock, botId, msg.key.remoteJid);
+            asfooraOnIt(sock, botId, msg);
         }
     } catch (error) {
         console.error('asfoora mention error:', error?.response?.data || error?.message || error);
@@ -1050,6 +1057,9 @@ async function handleIncomingMessage(sock, botId, msg, { recovered = false } = {
 
         console.log('📥 Laravel Response:', JSON.stringify(response.data));
 
+        // Owner 2026-12-01: an owner writing to «عصفورة»'s own number privately
+        if (response?.data?.asfoora === 'asked') asfooraOnIt(sock, botId, msg);
+
         // Laravel is back: send what waited
         if (spool.files().length) spool.replay();
     } catch (error) {
@@ -1114,6 +1124,13 @@ async function startSession(botId) {
     });
 
     const rawSendMessage = sock.sendMessage.bind(sock);
+    // Owner 2026-12-01: «عصفورة»'s number talks to the owners only - no customer pacing on it
+    sock.sendInstant = (jid, content, options = {}) => {
+        const messageId = options.messageId || generateMessageIDV2(sock.user?.id);
+        botSentIds.add(messageId);
+
+        return rawSendMessage(jid, content, { ...options, messageId });
+    };
     sock.sendMessage = (jid, content, options = {}) => {
         const { isCancelled, ...sendOptions } = options;
 
@@ -1493,6 +1510,23 @@ app.post('/send-message', checkToken, async (req, res) => {
         const isCancelled = callerGone(res);
 
         const outcome = await sentRegistry.once(req.body.client_id, async () => {
+            if (req.body.instant === true && sock.sendInstant) {
+                stopTyping(botId, jid);
+                const cleanText = cleanReplyText(text);
+                let sent = null;
+
+                try {
+                    sent = await sock.sendInstant(jid, { text: cleanText }, quotedMsg ? { quoted: quotedMsg } : {});
+                } catch (quoteError) {
+                    sent = await sock.sendInstant(jid, { text: cleanText }).catch(() => null);
+                }
+                const waMessageId = sent?.key?.id ? `${botId}_${sent.key.id}` : null;
+
+                if (sent && waMessageId) recentRawMessages.set(waMessageId, sent);
+
+                return { status: 200, body: { ok: Boolean(sent), bot_id: botId, jid, wa_message_id: waMessageId } };
+            }
+
             await humanWait(botId, jid, text);
 
             return withAttention(botId, jid, async () => {
