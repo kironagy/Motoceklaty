@@ -23,6 +23,12 @@ test('a reply to her own message is hers without a mention', () => {
     assert.deepStrictEqual(hit, { quoted: { text: 'النهارده 12 طلب', from_me: true } });
 });
 
+test('a reply to her that mentions someone else is for him, not her', () => {
+    assert.strictEqual(mentionFor(group({ extendedTextMessage: { text: '@5559', contextInfo: {
+        mentionedJid: ['5559@lid'], stanzaId: 'Q3', participant: '99887766@lid', quotedMessage: { conversation: 'إجمالي الطلبات المتوقفة' },
+    } } }), user), null);
+});
+
 test('other group talk, her own messages and private chats are not', () => {
     assert.strictEqual(mentionFor(group({ conversation: 'صباح الخير' }), user), null);
     assert.strictEqual(mentionFor(group({ extendedTextMessage: { text: '@123', contextInfo: { mentionedJid: ['123@lid'] } } }), user), null);

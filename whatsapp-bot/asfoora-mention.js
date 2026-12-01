@@ -41,7 +41,10 @@ function mentionFor(msg, user) {
     const mentioned = (ctx?.mentionedJid || []).map(bareJid);
     const repliedToHer = Boolean(ctx?.stanzaId) && self.includes(bareJid(ctx?.participant));
 
-    if (!mentioned.some(j => self.includes(j)) && !repliedToHer) return null;
+    const mentionsHer = mentioned.some(j => self.includes(j));
+
+    // Owner 2026-12-01: a reply to her that mentions someone else («@Hopa») is for him, not her
+    if (!mentionsHer && (!repliedToHer || mentioned.length)) return null;
 
     const q = ctx?.quotedMessage;
     const quoted = ctx?.stanzaId
