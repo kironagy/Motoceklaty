@@ -259,6 +259,16 @@ class AsfooraTools
                 ]],
             ],
             [
+                'name' => 'extension_uploads',
+                'description' => 'The Aman extension («كنترول الإكستنشن»): which requests each employee worked on through it in a time window and how each ended - uploaded to Aman (with Aman\'s number), held (stopped, request paused), rejected before on Aman, error, released, canceled, or still in hand. Counts per employee and per result, and the rows; plus status_changes = every request status each of them changed in the window (with the extension or by hand: from ← to, how many requests). Use it for every «رفع كام من الإكستنشن / مين رفع على أمان» question - requests_report does not know the extension.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'from' => ['type' => 'string', 'description' => 'Start, "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" (Cairo). Default: today 00:00.'],
+                    'to' => ['type' => 'string', 'description' => 'End, same format (a bare day = to its end). Default: now.'],
+                    'staff' => ['type' => 'string', 'description' => 'Only this employee: number, or part of name / email.'],
+                    'status' => ['type' => 'string', 'enum' => ['uploaded', 'held', 'rejected_before', 'error', 'released', 'canceled', 'claimed'], 'description' => 'Only this result.'],
+                ]],
+            ],
+            [
                 'name' => 'showroom_actions',
                 'description' => 'Everything employees did in the showroom section (إدارة المعرض) in a time window, from every part of it at once: الجوابات (sale letters), المخزون (machines/pieces), الخزنة (expenses and their items), نقل مكن بين المعارض. Each row: the section, the item, added/edited/deleted, who, when, and the fields changed (old → new). Also a count per employee per section. The owner says «الخزنة» for this whole section: for «مين عدّل في الخزنة / المعرض / الجوابات / المخزون» call this ONCE, without guessing which part, and answer with every employee it lists. Never write SQL on activity_log for the showroom.',
                 'parameters' => ['type' => 'object', 'properties' => [
@@ -344,6 +354,7 @@ class AsfooraTools
                 'forget' => ['deleted' => (bool) \App\Models\AsfooraMemory::whereKey((int) ($args['id'] ?? 0))->delete()],
                 'request_details' => self::details((int) ($args['id'] ?? 0)),
                 'system_actions' => self::actions($args),
+                'extension_uploads' => self::extensionUploads($args),
                 'showroom_actions' => self::showroomActions($args),
                 'request_draft' => self::draft($args),
                 'request_draft_update' => self::draftUpdate($args),
@@ -1193,6 +1204,73 @@ class AsfooraTools
     }
 
     /** a staff argument (number, name or email) to the ids it matches */
+    public const UPLOAD_STATUS = ['uploaded' => 'اترفع على أمان', 'held' => 'اتوقف (الطلب بقى متوقف)', 'rejected_before' => 'مرفوض قبل كده على أمان',
+        'error' => 'حصل خطأ', 'released' => 'اتساب من غير رفع', 'canceled' => 'اتلغى', 'claimed' => 'لسه شغال عليه'];
+
+    /**
+     * Owner 2026-12-01: «احمد وليد وشادي رفعو كام طلب انهارده من كنترول الإكستنشن» - she counted the
+     * requests they created (0 and 0) and was called a liar: Shady had put 3 on Aman. The extension's own
+     * record (aman_uploads) is what answers it.
+     */
+    private static function extensionUploads(array $args): array
+    {
+        $at = fn (?string $v, bool $end) => blank($v) ? null
+            : (preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($v)) ? ($end ? Carbon::parse($v)->endOfDay() : Carbon::parse($v)->startOfDay()) : Carbon::parse($v));
+        $from = $at($args['from'] ?? null, false) ?? now()->startOfDay();
+        $to = $at($args['to'] ?? null, true) ?? now();
+        $staff = self::staffIds($args['staff'] ?? null);
+
+        $rows = DB::table('aman_uploads as u')->leftJoin('installment_requests as r', 'r.id', '=', 'u.installment_request_id')
+            ->leftJoin('staff as s', 's.id', '=', 'u.staff_id')
+            ->whereBetween('u.created_at', [$from, $to])
+            ->when($staff !== null, fn ($q) => $q->whereIn('u.staff_id', $staff ?: [0]))
+            ->when(filled($args['status'] ?? null), fn ($q) => $q->where('u.status', $args['status']))
+            ->orderBy('u.id')
+            ->limit(1000)
+            ->get(['u.installment_request_id', 'r.applicant_name', 's.name as staff', 'u.status', 'u.aman_ref', 'u.message', 'u.created_at', 'u.finished_at']);
+
+        $label = fn ($s) => self::UPLOAD_STATUS[$s] ?? $s;
+
+        // Owner 2026-12-01: «المفروض بيغيروا في حالات الطلبات» - the statuses they changed in the same window,
+        // with the extension or by hand (Ahmed Walead's 6 today were all by hand). Those named, else everyone
+        // who used it in the window (aman_extension_enabled is on for every employee by default).
+        $people = $staff ?? DB::table('aman_uploads')->whereBetween('created_at', [$from, $to])->distinct()->pluck('staff_id')
+            ->map(fn ($id) => (int) $id)->all();
+        $statusLabel = fn ($s) => DeliveryResource::STATUS_LABELS[$s] ?? (string) $s;
+        $names = DB::table('staff')->pluck('name', 'id');
+        $changes = collect(DB::table('activity_log')->where('subject_type', InstallmentRequest::class)->where('event', 'updated')
+            ->whereBetween('created_at', [$from, $to])->whereIn('causer_id', $people ?: [0])
+            ->orderBy('id')->get(['subject_id', 'causer_id', 'properties']))
+            ->map(function ($l) {
+                $p = json_decode((string) $l->properties, true) ?: [];
+
+                return array_key_exists('status', $p['attributes'] ?? []) && ($p['old']['status'] ?? null) !== $p['attributes']['status']
+                    ? ['who' => (int) $l->causer_id, 'id' => (int) $l->subject_id, 'from' => $p['old']['status'] ?? null, 'to' => $p['attributes']['status']] : null;
+            })->filter();
+        $status = $changes->groupBy('who')->mapWithKeys(fn ($g, $who) => [$names[$who] ?? '#'.$who => [
+            'requests' => $g->pluck('id')->unique()->count(),
+            'changes' => $g->countBy(fn ($c) => $statusLabel($c['from']).' ← '.$statusLabel($c['to']))->sortDesc()->all(),
+            'ids' => $g->pluck('id')->unique()->values()->take(100)->all(),
+        ]])->all();
+
+        return [
+            'from' => $from->format('Y-m-d H:i'), 'to' => $to->format('Y-m-d H:i'),
+            'total' => $rows->count(),
+            'requests' => $rows->pluck('installment_request_id')->unique()->count(),
+            'by_status' => $rows->countBy(fn ($r) => $label($r->status))->sortDesc()->all(),
+            'by_staff' => $rows->groupBy(fn ($r) => $r->staff ?? 'غير معروف')
+                ->map(fn ($g) => $g->countBy(fn ($r) => $label($r->status))->sortDesc()->all())->all(),
+            // every status they changed, with the extension or by hand
+            'status_changes' => $status,
+            'rows' => $rows->take(200)->map(fn ($r) => [
+                'request' => (int) $r->installment_request_id, 'customer' => $r->applicant_name ? trim($r->applicant_name) : null,
+                'staff' => $r->staff, 'result' => $label($r->status), 'aman_ref' => $r->aman_ref,
+                'note' => $r->message ? mb_substr((string) $r->message, 0, 160) : null,
+                'at' => substr((string) $r->created_at, 0, 16),
+            ])->values()->all(),
+        ];
+    }
+
     private static function staffIds(?string $staff): ?array
     {
         $staff = trim(ltrim(trim((string) $staff), '#'));

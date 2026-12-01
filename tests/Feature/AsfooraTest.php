@@ -778,6 +778,45 @@ class AsfooraTest extends TestCase
     }
 
     /** Live 2026-12-01: «مين عدّل في الخزنة» named Manga and El Hawi and missed Walaa's 5 letter edits */
+    /** Live 2026-12-01: «شادي رفع كام من الإكستنشن» - she counted requests he created (0); he had put 3 on Aman */
+    public function test_extension_uploads_counts_what_each_employee_put_on_aman(): void
+    {
+        $shady = $this->staff(['name' => 'Shady-Aman']);
+        $walid = $this->staff(['name' => 'Ahmed Walead']);
+        $this->requests(5, 'new_request');
+        $ids = DB::table('installment_requests')->orderBy('id')->pluck('id')->all();
+        $up = fn ($i, $staff, $status, $at = null) => DB::table('aman_uploads')->insert(['installment_request_id' => $ids[$i], 'staff_id' => $staff, 'status' => $status,
+            'aman_ref' => $status === 'uploaded' ? 'A'.$i : null, 'created_at' => $at ?? now(), 'updated_at' => now()]);
+        $up(0, $shady->id, 'uploaded');
+        $up(1, $shady->id, 'uploaded');
+        $up(2, $shady->id, 'held');
+        $up(3, $walid->id, 'rejected_before');
+        $up(4, $shady->id, 'uploaded', now()->subDay()); // yesterday
+
+        $out = \App\Domain\Asfoora\AsfooraTools::call('extension_uploads', []);
+
+        $this->assertSame(4, $out['total']);
+        $this->assertSame(['اترفع على أمان' => 2, 'اتوقف (الطلب بقى متوقف)' => 1], $out['by_staff']['Shady-Aman']);
+        $this->assertSame(['مرفوض قبل كده على أمان' => 1], $out['by_staff']['Ahmed Walead']);
+        $this->assertSame('A0', $out['rows'][0]['aman_ref']);
+
+        // the statuses they changed - with the extension or by hand
+        $log = fn ($i, $who, $old, $new) => DB::table('activity_log')->insert(['log_name' => 'default', 'description' => 'updated', 'subject_type' => \App\Models\InstallmentRequest::class,
+            'subject_id' => $ids[$i], 'event' => 'updated', 'causer_id' => $who, 'properties' => json_encode(['attributes' => ['status' => $new], 'old' => ['status' => $old]]), 'created_at' => now(), 'updated_at' => now()]);
+        $log(0, $shady->id, 'new_request', 'pending');
+        $log(2, $shady->id, 'new_request', 'paused');
+        $log(3, $walid->id, 'new_request', 'rejected');
+        $log(1, $this->staff(['name' => 'Other'])->id, 'new_request', 'pending'); // not one of them
+        $out = \App\Domain\Asfoora\AsfooraTools::call('extension_uploads', []);
+        $this->assertSame(2, $out['status_changes']['Shady-Aman']['requests']);
+        $this->assertSame(1, $out['status_changes']['Ahmed Walead']['requests']);
+        $this->assertArrayNotHasKey('Other', $out['status_changes']);
+        $this->assertSame(1, \App\Domain\Asfoora\AsfooraTools::call('extension_uploads', ['staff' => 'Ahmed'])['status_changes']['Ahmed Walead']['requests']);
+
+        $only = \App\Domain\Asfoora\AsfooraTools::call('extension_uploads', ['staff' => 'Shady', 'status' => 'uploaded', 'from' => now()->subDay()->toDateString()]);
+        $this->assertSame(3, $only['total']);
+    }
+
     public function test_showroom_actions_reads_every_part_of_the_showroom_at_once(): void
     {
         $walaa = $this->staff(['name' => 'Walaa']);
