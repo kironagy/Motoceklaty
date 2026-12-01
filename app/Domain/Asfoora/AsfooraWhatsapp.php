@@ -113,17 +113,59 @@ class AsfooraWhatsapp
         }
 
         $quoted = $m['quoted'] ?? null;
-        $question = $text;
         // he answers a colleague's message with her mention: that message is what he asks about
-        if (is_array($quoted) && filled($quoted['text'] ?? null) && empty($quoted['from_me'])) {
-            $question = trim(($question !== '' ? $question : 'رد على الرسالة دي')
-                ."\n\n[بيرد ".($group ? 'في جروب الشغل ' : '').'على رسالة'.(filled($quoted['name'] ?? null) ? ' من '.$quoted['name'] : '').': «'.mb_substr(trim($quoted['text']), 0, 1500).'»]');
-        }
-        if ($question === '') {
-            $question = 'أيوه؟';
+        $about = is_array($quoted) && filled($quoted['text'] ?? null) && empty($quoted['from_me'])
+            ? "\n\n[بيرد ".($group ? 'في جروب الشغل ' : '').'على رسالة'.(filled($quoted['name'] ?? null) ? ' من '.$quoted['name'] : '').': «'.mb_substr(trim($quoted['text']), 0, 1500).'»]'
+            : '';
+
+        // Owner 2026-12-01: photos (and PDFs) go on the request he is filing, like the page's 📎
+        $media = array_values(array_filter((array) ($m['media'] ?? []), 'is_array'));
+        $meta = ['whatsapp' => ['wa_message_id' => $quote]];
+        $files = self::storeFiles(array_filter($media, fn ($x) => ! self::isAudio($x)), $staff);
+        if ($files !== []) {
+            RequestDraft::addMedia(RequestDraft::open($chat->id, $staff->id), $files);
+            $meta['images'] = array_map(fn ($f) => ['media_id' => $f->id, 'name' => mb_substr((string) $f->original_filename, 0, 80),
+                'url' => \Illuminate\Support\Facades\Storage::disk(RequestDraft::DISK)->url($f->path), 'pdf' => $f->mime === 'application/pdf'], $files);
+            if ($text === '') {
+                $text = 'دي صور الطلب';
+            }
         }
 
-        $answer = app(AsfooraAgent::class)->start($chat, mb_substr($question, 0, 2000), ['whatsapp' => ['wa_message_id' => $quote]]);
+        // a voice note: heard after the worker has its response (it can take a while), then asked like typed words
+        $voice = collect($media)->first(fn ($x) => self::isAudio($x));
+        if ($voice && $text === '') {
+            $path = 'asfoora-voice/'.\Illuminate\Support\Str::random(32).'.'.(str_contains((string) ($voice['mime'] ?? ''), 'mpeg') ? 'mp3' : 'ogg');
+            \Illuminate\Support\Facades\Storage::disk('local')->put($path, base64_decode((string) ($voice['base64'] ?? '')));
+            $mime = (string) ($voice['mime'] ?? 'audio/ogg');
+            $heardOnce = false;
+            app()->terminating(function () use (&$heardOnce, $chat, $staff, $botId, $jid, $quote, $path, $mime, $about, $meta) {
+                if ($heardOnce) {
+                    return;
+                }
+                $heardOnce = true;
+                try {
+                    $heard = trim((string) (app(\App\Domain\Conversations\VoiceTranscriber::class)
+                        ->transcribe(new \App\Models\MessageMedia(['disk' => 'local', 'path' => $path, 'mime' => $mime]))->transcript ?? ''));
+                } catch (\Throwable $e) {
+                    report($e);
+                    $heard = '';
+                } finally {
+                    \Illuminate\Support\Facades\Storage::disk('local')->delete($path);
+                }
+                if ($heard === '') {
+                    self::send($botId, $jid, 'ما قدرتش أسمع التسجيل كويس، ابعته تاني أو اكتبلي.', $quote, 'asf_deaf_'.md5((string) $quote));
+
+                    return;
+                }
+                $answer = app(AsfooraAgent::class)->start($chat, mb_substr('🎙️ '.$heard.$about, 0, 2000), $meta);
+                self::answer($answer->id, $staff->id, $botId, $jid, $quote);
+            });
+
+            return 'asked';
+        }
+
+        $question = trim(($text !== '' ? $text : ($about !== '' ? 'رد على الرسالة دي' : 'أيوه؟')).$about);
+        $answer = app(AsfooraAgent::class)->start($chat, mb_substr($question, 0, 2000), $meta);
         // the answer can take minutes: made after the worker has its response (FPM finishes it first)
         app()->terminating(fn () => self::answer($answer->id, $staff->id, $botId, $jid, $quote));
 
@@ -142,10 +184,12 @@ class AsfooraWhatsapp
         if ($text === '' && empty($p['media'])) {
             return 'ignored';
         }
+        $media = (array) ($p['media'] ?? []);
 
         return self::receive([
             'bot_id' => $p['bot_id'] ?? null, 'chat_jid' => (string) ($p['chat_jid'] ?? ''), 'wa_message_id' => $p['wa_message_id'] ?? null,
-            'sender_phone' => $pn ? explode('@', $pn)[0] : null, 'text' => $text !== '' ? $text : 'بعتلك ملف/صورة',
+            // live 2026-12-01: Baileys gives «201126655757:0@s.whatsapp.net» - the «:0» is the device, not the number
+            'sender_phone' => $pn ? preg_replace('/:\d+$/', '', explode('@', $pn)[0]) : null, 'text' => $text, 'media' => $media,
             'quoted' => filled($p['quoted']['text'] ?? null) ? ['text' => $p['quoted']['text'], 'from_me' => false] : null,
         ]);
     }
@@ -174,6 +218,39 @@ class AsfooraWhatsapp
         if ($excel) {
             self::post('/send-media-items', ['bot_id' => (string) $botId, 'jid' => $jid, 'media_items' => [$excel], 'client_id' => 'asf_'.$answerId.'_xlsx']);
         }
+    }
+
+    private static function isAudio(array $media): bool
+    {
+        return ($media['media_type'] ?? '') === 'audio' || str_starts_with((string) ($media['mime'] ?? ''), 'audio/');
+    }
+
+    /**
+     * Photos and PDFs he sent, kept like the page's uploads (max 15 a message, 15 MB each); other files are skipped.
+     *
+     * @return list<\App\Models\MessageMedia>
+     */
+    private static function storeFiles(array $media, Staff $staff): array
+    {
+        $out = [];
+        foreach (array_slice(array_values($media), 0, 15) as $item) {
+            $mime = strtolower((string) ($item['mime'] ?? ''));
+            $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'application/pdf' => 'pdf'][$mime] ?? null;
+            $bytes = base64_decode((string) ($item['base64'] ?? ''), true);
+            if (! $ext || ! $bytes || strlen($bytes) > 15 * 1024 * 1024) {
+                continue;
+            }
+            $path = 'asfoora-uploads/'.$staff->id.'/'.\Illuminate\Support\Str::random(32).'.'.$ext;
+            \Illuminate\Support\Facades\Storage::disk(RequestDraft::DISK)->put($path, $bytes);
+            $out[] = \App\Models\MessageMedia::create([
+                'message_id' => null, 'media_type' => $ext === 'pdf' ? 'document' : 'image', 'mime' => $mime,
+                'disk' => RequestDraft::DISK, 'path' => $path, 'size' => strlen($bytes), 'sha256' => hash('sha256', $bytes),
+                'original_filename' => mb_substr((string) ($item['filename'] ?? ('واتساب.'.$ext)), 0, 200),
+                'analysis' => ['source' => 'asfoora', 'staff_id' => $staff->id],
+            ]);
+        }
+
+        return $out;
     }
 
     /** the mention itself («@201...» / «@عصفورة») is not part of the question */

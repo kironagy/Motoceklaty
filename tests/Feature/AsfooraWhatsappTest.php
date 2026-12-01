@@ -135,7 +135,8 @@ class AsfooraWhatsappTest extends TestCase
         $this->app->instance(AiProvider::class, $fake);
 
         $this->postJson('/api/whatsapp/incoming-message', ['bot_id' => (string) $this->bot->id, 'wa_message_id' => $this->bot->id.'_P1', 'chat_jid' => '5551@lid',
-            'customer_jid' => '201012345678@s.whatsapp.net', 'timestamp' => time(), 'type' => 'text', 'text' => 'إيه أخبار الطلبات؟'], ['X-BOT-TOKEN' => 'tok'])
+            // live 2026-12-01: the lid lookup returns the phone with its device («:0»)
+            'customer_jid' => '201012345678:0@s.whatsapp.net', 'timestamp' => time(), 'type' => 'text', 'text' => 'إيه أخبار الطلبات؟'], ['X-BOT-TOKEN' => 'tok'])
             ->assertJson(['asfoora' => 'asked']);
         $this->app->terminate();
 
@@ -145,6 +146,46 @@ class AsfooraWhatsappTest extends TestCase
         [[, $body]] = $this->sent();
         $this->assertSame(['5551@lid', $this->bot->id.'_P1', true], [$body['jid'], $body['quoted_message'], $body['instant']]);
         $this->assertSame(0, WhatsappConversation::count());
+    }
+
+    /** Owner 2026-12-01: photos go on the request he files, like the page's 📎 */
+    public function test_a_photo_with_her_mention_goes_on_his_request(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(\App\Domain\Asfoora\RequestDraft::DISK);
+        $reader = \Mockery::mock(\App\Domain\Documents\DocumentPipeline::class);
+        $reader->shouldReceive('readForForm')->andReturn(['type' => 'national_id_front', 'legibility' => 'clear', 'confidence' => 0.9, 'fields' => []]);
+        $this->app->instance(\App\Domain\Documents\DocumentPipeline::class, $reader);
+        $this->app->instance(AiProvider::class, (new FakeAiProvider())->queue(new AiResponse(['استلمت البطاقة'], [], 'STOP', ['total_tokens' => 1], 'bormaa:test', null, 1)));
+
+        $this->mention(['text' => '@99887766 عايز أرفع طلب', 'quoted' => null,
+            'media' => [['media_type' => 'image', 'mime' => 'image/jpeg', 'filename' => 'id.jpg', 'base64' => base64_encode('jpegbytes')]]])->assertJson(['result' => 'asked']);
+        $this->app->terminate();
+
+        $draft = \App\Models\AsfooraDraft::sole();
+        $this->assertCount(1, $draft->files);
+        $media = \App\Models\MessageMedia::find($draft->files[0]['media_id']);
+        \Illuminate\Support\Facades\Storage::disk(\App\Domain\Asfoora\RequestDraft::DISK)->assertExists($media->path);
+        $this->assertSame($this->owner->id, $media->analysis['staff_id']);
+        $this->assertCount(1, AsfooraChat::sole()->messages()->where('role', 'user')->value('meta')['images']);
+    }
+
+    /** Owner 2026-12-01: a voice note is heard and asked like typed words */
+    public function test_a_voice_note_is_heard_then_answered(): void
+    {
+        $ear = \Mockery::mock(\App\Domain\Conversations\VoiceTranscriber::class);
+        $ear->shouldReceive('transcribe')->once()->andReturn(\App\Domain\Conversations\TranscriptionResult::completed('كام طلب اترفع النهارده'));
+        $this->app->instance(\App\Domain\Conversations\VoiceTranscriber::class, $ear);
+        $fake = (new FakeAiProvider())->queue(new AiResponse(['النهارده 12 طلب'], [], 'STOP', ['total_tokens' => 1], 'bormaa:test', null, 1));
+        $this->app->instance(AiProvider::class, $fake);
+
+        $this->postJson('/api/whatsapp/incoming-message', ['bot_id' => (string) $this->bot->id, 'wa_message_id' => $this->bot->id.'_V1', 'chat_jid' => '201012345678@s.whatsapp.net',
+            'timestamp' => time(), 'type' => 'audio', 'text' => null,
+            'media' => [['media_type' => 'audio', 'mime' => 'audio/ogg; codecs=opus', 'base64' => base64_encode('oggbytes')]]], ['X-BOT-TOKEN' => 'tok'])
+            ->assertJson(['asfoora' => 'asked']);
+        $this->app->terminate();
+
+        $this->assertSame('🎙️ كام طلب اترفع النهارده', AsfooraChat::sole()->messages()->where('role', 'user')->value('content'));
+        $this->assertStringContainsString('12 طلب', $this->sent()[0][1]['message']);
     }
 
     public function test_a_customer_bot_in_a_group_does_nothing(): void
