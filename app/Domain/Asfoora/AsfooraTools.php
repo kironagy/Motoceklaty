@@ -169,6 +169,13 @@ class AsfooraTools
                 ]],
             ],
             [
+                'name' => 'find_customers',
+                'description' => 'Finds the requests of a list of customer NAMES at once - a sheet, a photo of an Aman sheet, a list he typed. Spelling differences (ة/ه، أ/ا، «عبد الستار»/«عبدالستار») and a misread letter are handled. For each name: match (sure: one request) or candidates (unsure or several - ask him) or not in the system. Use this, never list_requests search one name at a time, for more than one name.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'names' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The full names as written (up to 100).'],
+                ], 'required' => ['names']],
+            ],
+            [
                 'name' => 'record_change',
                 'description' => 'PREPARES adding, editing or deleting records anywhere in the system («عدّل رقم العميل في طلب 6919»، «وافق على سلفة فلان»، «سجّل حضور فلان 9 الصبح»، «ضيف مكافأة»، «غيّر سعر المكنة»، «امسح الجواب»، «ضيف مهمة لفلان»، «عدّل التارجت»). Nothing changes until he confirms with «نفّذ» - tell him the preview. Models: '.RecordChanges::describe().'. A wrong field name returns the allowed ones. Look up ids and current values first (run_sql). Several operations can go together (an expense, then its items with treasury_expense_id "@0" = the id op 0 creates). A request\'s status: change_status; its employee: transfer_requests; a deduction alone: add_deduction / cancel_deduction; a machine to another showroom: move_machine.',
                 'parameters' => ['type' => 'object', 'properties' => [
@@ -328,6 +335,7 @@ class AsfooraTools
                 'add_deduction' => self::deduction($args),
                 'cancel_deduction' => self::cancelDeduction($args),
                 'record_change' => self::recordChange($args),
+                'find_customers' => NameMatch::find((array) ($args['names'] ?? [])),
                 'move_machine' => self::moveMachine($args),
                 // her own notebook - the only thing she writes, and never the system's data
                 'whatsapp_alerts' => self::whatsappAlerts($args),

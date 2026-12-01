@@ -820,4 +820,28 @@ class AsfooraTest extends TestCase
         $this->assertSame(['inline_media', 'image/jpeg', base64_encode('jpegbytes')], [$parts[0]['type'], $parts[0]['mime'], $parts[0]['base64']]);
         $this->assertStringContainsString('اقريها بنفسك', $parts[1]['text']);
     }
+
+    /** Live 2026-12-01: an Aman sheet photo of 8 names - she found 4 by searching letter by letter */
+    public function test_find_customers_matches_names_across_spelling_and_misreads(): void
+    {
+        $brand = DB::table('brands')->insertGetId(['name' => 'بجاج', 'image' => 'x.png', 'created_at' => now(), 'updated_at' => now()]);
+        $machine = DB::table('machines')->insertGetId(['name' => 'بوكسر', 'brand_id' => $brand, 'created_at' => now(), 'updated_at' => now()]);
+        $ids = [];
+        foreach (['ناديه ابراهيم سعد امين', 'محمد عبد الستار احمد شيبه', 'معتز فاروق رمضان ابراهيم ', 'وجدي وائل وجدي عبدالحميد ', 'محمد سعيد محمد طاها',
+            'احمد محروس امام سيد', 'محمد سعيد السيد ابراهيم', 'نادية محمود لطفي محمود'] as $name) {
+            $ids[$name] = DB::table('installment_requests')->insertGetId(['applicant_name' => $name, 'applicant_phone' => '0100000'.rand(1000, 9999), 'installment_type' => 'امان',
+                'machine_id' => $machine, 'months' => 24, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $r = collect(\App\Domain\Asfoora\AsfooraTools::call('find_customers', ['names' => ['نادية إبراهيم سعد أمين', 'محمد عبدالستار احمد شبيه', 'معاذ فاروق رمضان ابراهيم',
+            'وجدي وائل وجدي عبد الحميد', 'محمد سعيد محمد طاها', 'محروس امام ابو سريع', 'كريم مش موجود خالص']])['results'])->keyBy('asked');
+
+        $this->assertSame($ids['ناديه ابراهيم سعد امين'], $r['نادية إبراهيم سعد أمين']['match']['id']);
+        $this->assertSame($ids['محمد عبد الستار احمد شيبه'], $r['محمد عبدالستار احمد شبيه']['match']['id']);
+        $this->assertSame($ids['معتز فاروق رمضان ابراهيم '], $r['معاذ فاروق رمضان ابراهيم']['match']['id']);
+        $this->assertSame($ids['وجدي وائل وجدي عبدالحميد '], $r['وجدي وائل وجدي عبد الحميد']['match']['id']);
+        $this->assertSame($ids['محمد سعيد محمد طاها'], $r['محمد سعيد محمد طاها']['match']['id']);
+        $this->assertNull($r['محروس امام ابو سريع']['match']); // a different man shares two words: asked, not changed
+        $this->assertSame('not in the system', $r['كريم مش موجود خالص']['verdict']);
+    }
 }
