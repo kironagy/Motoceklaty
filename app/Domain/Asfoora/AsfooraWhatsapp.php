@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\Log;
 /**
  * Owner 2026-12-01: «عصفورة» has her own WhatsApp number (a bot with mode «asfoora»). It sits in the
  * staff group; when an owner mentions her (or replies to her), she answers him there, quoting him.
- * Only owners whose number is set as theirs (staff.notify_whatsapp) are answered. Her actions need
- * the same go-ahead as in the page: she prepares them, he replies «نفّذ» (or «الغي»).
+ * Only the numbers listed on her number (asfoora_allowed, each with its employee) are answered, with
+ * that employee's rights. Her actions (owners only) need the same go-ahead as in the page: she
+ * prepares them, he replies «نفّذ» (or «الغي»).
  * The number never talks to customers: nothing it receives becomes a customer conversation.
  */
 class AsfooraWhatsapp
@@ -40,16 +41,17 @@ class AsfooraWhatsapp
         return WhatsappBot::where('mode', self::MODE)->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
-    /** the owner whose own number this is (one of his notify_whatsapp numbers), or null */
-    public static function owner(?string $phone): ?Staff
+    /** the employee this number belongs to, from the list on her number (owner 2026-12-01); null = not allowed */
+    public static function allowedStaff(int $botId, ?string $phone): ?Staff
     {
         $phone = DirectWhatsapp::phone($phone);
         if (! $phone) {
             return null;
         }
+        $row = collect((array) WhatsappBot::whereKey($botId)->value('asfoora_allowed'))
+            ->first(fn ($r) => is_array($r) && DirectWhatsapp::phone($r['phone'] ?? null) === $phone);
 
-        return Staff::where('is_hitler', true)->whereNotNull('notify_whatsapp')->get()
-            ->first(fn (Staff $s) => in_array($phone, SendOwnerWhatsapp::numbers($s->notify_whatsapp), true));
+        return $row ? Staff::find((int) ($row['staff_id'] ?? 0)) : null;
     }
 
     /**
@@ -65,11 +67,11 @@ class AsfooraWhatsapp
         if (! self::isAsfooraBot($botId) || ! str_ends_with($jid, '@g.us')) {
             return 'ignored';
         }
-        $staff = self::owner($m['sender_phone'] ?? null);
+        $staff = self::allowedStaff($botId, $m['sender_phone'] ?? null);
         if (! $staff) {
             // said once a day per person, so a joke mention does not start a back-and-forth
             if (Cache::add('asfoora_wa_denied:'.$jid.':'.($m['sender_phone'] ?? '?'), 1, now()->addDay())) {
-                self::send($botId, $jid, 'أنا برد على الملاك بس 🙏', $m['wa_message_id'] ?? null, 'asf_denied_'.md5($m['wa_message_id'] ?? $jid));
+                self::send($botId, $jid, 'أنا برد على الأرقام المسموحلها بس 🙏', $m['wa_message_id'] ?? null, 'asf_denied_'.md5($m['wa_message_id'] ?? $jid));
             }
 
             return 'denied';
@@ -87,6 +89,11 @@ class AsfooraWhatsapp
 
         // her prepared changes wait for his «نفّذ», like the button in the page
         $action = AsfooraAction::where('asfoora_chat_id', $chat->id)->where('status', 'pending')->latest('id')->first();
+        if ($action && preg_match(self::GO, $word) && ! $staff->is_hitler) {
+            self::send($botId, $jid, 'التنفيذ للملاك بس.', $quote, 'asf_notowner_'.md5($quote ?? $jid));
+
+            return 'denied';
+        }
         if ($action && preg_match(self::GO, $word)) {
             $r = self::as($staff, fn () => \App\Models\InstallmentRequest::viaAsfoora(fn () => AmanSheetSync::apply($action, $staff->id)));
             self::send($botId, $jid, '✅ اتنفّذ: '.$r['done'].' طلب اتغيرت حالته'

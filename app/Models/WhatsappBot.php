@@ -10,6 +10,7 @@ class WhatsappBot extends Model
     'name',
     'staff_id',
     'mode',
+    'asfoora_allowed',
     'whatsapp_phone_number',
     'whatsapp_phone_number_id',
     'proxy_url',
@@ -31,6 +32,7 @@ class WhatsappBot extends Model
         'wa_limit_until' => 'datetime',
         'wa_limit_since' => 'datetime',
         'wa_limit_detail' => 'array',
+        'asfoora_allowed' => 'array',
         'proxy_url' => 'encrypted',
     ];
 

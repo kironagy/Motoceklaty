@@ -33,9 +33,9 @@ class AsfooraWhatsappTest extends TestCase
         config(['app.env' => 'local', 'services.whatsapp.worker_url' => 'http://worker.test', 'services.whatsapp.bot_token' => 'tok']);
         Http::fake(['worker.test/*' => Http::response(['ok' => true, 'wa_message_id' => 'x'])]);
         $this->owner = Staff::create(['name' => 'El Hawi', 'email' => 'h@x.test', 'password' => 'secret', 'is_admin' => true, 'is_super_admin' => true,
-            'is_hitler' => true, 'notify_whatsapp' => '01012345678']);
+            'is_hitler' => true]);
         $this->bot = WhatsappBot::create(['name' => 'عصفورة', 'staff_id' => $this->owner->id, 'whatsapp_phone_number_id' => 'asf', 'is_active' => true,
-            'session_status' => 'connected', 'mode' => 'asfoora']);
+            'session_status' => 'connected', 'mode' => 'asfoora', 'asfoora_allowed' => [['phone' => '01012345678', 'staff_id' => $this->owner->id]]]);
     }
 
     private function mention(array $data = []): \Illuminate\Testing\TestResponse
@@ -75,14 +75,46 @@ class AsfooraWhatsappTest extends TestCase
         $this->assertStringContainsString('12 طلب', $body['message']);
     }
 
-    public function test_someone_who_is_not_an_owner_is_told_once_and_not_answered(): void
+    public function test_a_number_not_on_her_list_is_told_once_and_not_answered(): void
     {
         $this->mention(['sender_phone' => '201099999999'])->assertJson(['result' => 'denied']);
         $this->mention(['sender_phone' => '201099999999', 'wa_message_id' => 'M2'])->assertJson(['result' => 'denied']);
 
         $this->assertCount(1, $this->sent());
-        $this->assertStringContainsString('الملاك بس', $this->sent()[0][1]['message']);
+        $this->assertStringContainsString('المسموحلها بس', $this->sent()[0][1]['message']);
         $this->assertSame(0, AsfooraChat::count());
+    }
+
+    public function test_a_listed_employee_is_answered_as_himself_but_cannot_execute(): void
+    {
+        $sara = Staff::create(['name' => 'سارة', 'email' => 's@x.test', 'password' => 'secret']);
+        $this->bot->update(['asfoora_allowed' => [['phone' => '01012345678', 'staff_id' => $this->owner->id], ['phone' => '+20 111 222 3333', 'staff_id' => $sara->id]]]);
+        $this->app->instance(AiProvider::class, (new FakeAiProvider())->queue(new AiResponse(['تمام'], [], 'STOP', ['total_tokens' => 1], 'bormaa:test', null, 1)));
+
+        $this->mention(['sender_phone' => '201112223333'])->assertJson(['result' => 'asked']);
+        $this->app->terminate();
+        $chat = AsfooraChat::sole();
+        $this->assertSame($sara->id, $chat->staff_id);
+
+        $action = AsfooraAction::create(['asfoora_chat_id' => $chat->id, 'kind' => 'aman_status', 'payload' => ['changes' => []], 'status' => 'pending']);
+        $this->mention(['sender_phone' => '201112223333', 'wa_message_id' => 'M9', 'text' => 'نفّذ'])->assertJson(['result' => 'denied']);
+        $this->assertSame('pending', $action->fresh()->status);
+    }
+
+    public function test_the_numbers_are_added_one_by_one_on_her_bot(): void
+    {
+        $this->actingAs($this->owner, 'filament');
+        $this->bot->update(['asfoora_allowed' => null]);
+        $page = \App\Filament\Resources\WhatsappBotResource\Pages\EditWhatsappBot::class;
+        \Livewire\Livewire::test($page, ['record' => $this->bot->getRouteKey()])
+            ->fillForm(['asfoora_allowed' => [['phone' => '0123', 'staff_id' => $this->owner->id]]])
+            ->call('save')->assertHasFormErrors();
+        \Livewire\Livewire::test($page, ['record' => $this->bot->getRouteKey()])
+            ->assertFormFieldIsVisible('asfoora_allowed')
+            ->fillForm(['asfoora_allowed' => [['phone' => '01012345678', 'staff_id' => $this->owner->id], ['phone' => '01198765432', 'staff_id' => $this->owner->id]]])
+            ->call('save')->assertHasNoFormErrors()
+            ->fillForm(['mode' => 'live'])->assertFormFieldIsHidden('asfoora_allowed');
+        $this->assertSame(['01012345678', '01198765432'], array_column($this->bot->fresh()->asfoora_allowed, 'phone'));
     }
 
     public function test_a_customer_bot_in_a_group_does_nothing(): void

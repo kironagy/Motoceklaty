@@ -131,7 +131,37 @@ class WhatsappBotResource extends Resource
                         ->default('live')
                         ->inline()
                         ->required()
-                        ->helperText('التعليمي يتعلم ويخزن الردود فقط، اللايف يرد على العملاء باستخدام الذاكرة.'),
+                        ->live()
+                        ->helperText('التعليمي يتعلم ويخزن الردود فقط، اللايف يرد على العملاء باستخدام الذاكرة. عصفورة: رقمها في جروب الشغل، بترد على الأرقام المسموحلها بس ومش بتكلم عملا.'),
+
+                    // Owner 2026-12-01: the numbers «عصفورة» answers in the WhatsApp group - one by one, each with its employee
+                    Forms\Components\Repeater::make('asfoora_allowed')
+                        ->label('الأرقام المسموح لها تكلم عصفورة في الجروب')
+                        ->visible(fn (Forms\Get $get) => $get('mode') === \App\Domain\Asfoora\AsfooraWhatsapp::MODE)
+                        ->schema([
+                            Forms\Components\TextInput::make('phone')
+                                ->label('الرقم')
+                                ->tel()
+                                ->required()
+                                ->placeholder('01012345678')
+                                ->rule(fn () => function (string $attribute, $value, \Closure $fail) {
+                                    if (! \App\Domain\Conversations\DirectWhatsapp::phone($value)) {
+                                        $fail('اكتب رقم موبايل مصري، مثال 01012345678');
+                                    }
+                                }),
+                            Forms\Components\Select::make('staff_id')
+                                ->label('صاحب الرقم')
+                                ->options(fn () => Staff::query()->orderBy('name')->pluck('name', 'id'))
+                                ->searchable()
+                                ->required()
+                                ->helperText('عصفورة بترد عليه بصلاحياته. التنفيذ (تحويل، تغيير حالات...) للملاك بس.'),
+                        ])
+                        ->columns(2)
+                        ->addActionLabel('إضافة رقم')
+                        ->defaultItems(0)
+                        ->reorderable(false)
+                        ->itemLabel(fn (array $state) => trim(($state['phone'] ?? '').' '.(filled($state['staff_id'] ?? null) ? '- '.Staff::whereKey($state['staff_id'])->value('name') : '')) ?: null)
+                        ->columnSpanFull(),
 
                     // Owner 2026-11-15: the number reaches WhatsApp through its own proxy (one per number)
                     Forms\Components\TextInput::make('proxy_url')
