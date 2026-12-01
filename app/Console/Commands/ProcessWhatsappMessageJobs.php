@@ -560,6 +560,12 @@ class ProcessWhatsappMessageJobs extends Command
      * out of order. Claiming takes milliseconds, processing takes seconds, so
      * holding this lock only around the claim costs nothing in throughput.
      */
+    /**
+     * Server 2026-12-01: two workers claiming at once can still deadlock (MySQL picks one to roll
+     * back). Laravel re-runs a transaction that lost a deadlock, so the worker no longer dies on it.
+     */
+    private const CLAIM_ATTEMPTS = 3;
+
     private function anythingClaimable(): bool
     {
         $staleBefore = now()->subMinutes(10);
@@ -681,7 +687,7 @@ class ProcessWhatsappMessageJobs extends Command
             ]);
 
             return DB::table('whatsapp_message_jobs')->where('id', $job->id)->first();
-        }));
+        }, self::CLAIM_ATTEMPTS));
     }
 
     private function claimNextJob(): ?object
@@ -887,7 +893,7 @@ class ProcessWhatsappMessageJobs extends Command
             }
 
             return $job;
-        }));
+        }, self::CLAIM_ATTEMPTS));
     }
 
     private function decodeJobResult(object $job): array
