@@ -35,8 +35,19 @@ class Attendance extends Model
     {
         // Late / overtime minutes and the day's point follow the check-in and check-out times,
         // from the clock-in widget or an admin's edit.
-        static::saving(fn (Attendance $attendance) => \App\Domain\Attendance\AttendancePoints::beforeSave($attendance));
+        static::saving(function (Attendance $attendance) {
+            \App\Domain\Asfoora\LiveAlerts::noteAttendance($attendance);
+            \App\Domain\Attendance\AttendancePoints::beforeSave($attendance);
+        });
         static::saved(fn (Attendance $attendance) => \App\Domain\Attendance\AttendancePoints::afterSave($attendance));
+        // Owner 2026-12-01: «أي موظف يبصم تبعتلي» - the owners who asked «عصفورة» hear it at once
+        static::saved(function (Attendance $attendance) {
+            try {
+                \App\Domain\Asfoora\LiveAlerts::attendance($attendance);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
     }
 
     public function staff()

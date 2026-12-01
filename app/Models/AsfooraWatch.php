@@ -25,6 +25,12 @@ class AsfooraWatch extends Model
 
     public function describe(): string
     {
+        // owner 2026-12-01: a live alert has no schedule - it fires on the event itself
+        if ($this->kind === \App\Domain\Asfoora\LiveAlerts::ATTENDANCE) {
+            $who = empty($this->filters['staff_ids']) ? 'أي موظف' : \App\Models\Staff::whereIn('id', $this->filters['staff_ids'])->pluck('name')->implode('، ');
+
+            return 'بصمة حضور أو انصراف من '.$who.' - لحظتها';
+        }
         if ($at = $this->at()) {
             $every = 'كل يوم الساعة '.\App\Jobs\SendOwnerWhatsapp::twelveHour($at);
         } else {

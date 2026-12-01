@@ -274,6 +274,12 @@ class AsfooraWhatsapp
         }
     }
 
+    /** a message of hers on her number, not a reply (a live alert) */
+    public static function say(int $botId, string $jid, string $text, string $clientId): void
+    {
+        self::send($botId, $jid, $text, null, $clientId);
+    }
+
     private static function send(int $botId, string $jid, string $text, ?string $quote, string $clientId): void
     {
         // instant: her number talks to the owners only, so the customer pacing does not apply

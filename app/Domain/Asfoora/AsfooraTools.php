@@ -191,6 +191,15 @@ class AsfooraTools
                 ], 'required' => ['inventory_item_id', 'to_warehouse_id']],
             ],
             [
+                'name' => 'live_alerts',
+                'description' => 'Instant alerts, the moment something happens (not on a schedule): «أي موظف يبصم ابعتلي» = event attendance - every clock-in and clock-out reaches him at once as a push and a WhatsApp message (on this WhatsApp chat when he asks from WhatsApp). Optionally only some employees. Stop it with watch_stop (its id) or on=false.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'event' => ['type' => 'string', 'enum' => ['attendance']],
+                    'staff' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Only these employees (numbers from the staff list). Leave out = everyone.'],
+                    'on' => ['type' => 'boolean', 'description' => 'false = stop it. Default true.'],
+                ], 'required' => ['event']],
+            ],
+            [
                 'name' => 'watch_start',
                 'description' => 'Starts a background watch in this chat (each call = one more report on his phone; to change a running one pass its id in replaces) that keeps sending him news with a push to his phone until he stops it: new requests every hour ("ابعتلي الطلبات الجديدة كل ساعة") - it also says when there is nothing new - or any question repeated on a schedule.',
                 'parameters' => ['type' => 'object', 'properties' => [
@@ -311,6 +320,7 @@ class AsfooraTools
                 'read_sheet' => self::readSheet($args),
                 'watch_start' => self::watchStart($args),
                 'watch_stop' => self::watchStop($args),
+                'live_alerts' => self::liveAlerts($args),
                 'sort_requests' => self::sortRequests($args),
                 'aman_sheet_changes' => self::amanChanges($args),
                 'change_status' => self::changeStatus($args),
@@ -594,7 +604,7 @@ class AsfooraTools
         }
 
         // owner 2026-11-28: «يسألني أوقف الأول ولا أخلي الاتنين شغالين وأنا أحدد»
-        $running = \App\Models\AsfooraWatch::where('asfoora_chat_id', $chat->id)->where('is_active', true)->get();
+        $running = \App\Models\AsfooraWatch::where('asfoora_chat_id', $chat->id)->where('is_active', true)->where('kind', '!=', LiveAlerts::ATTENDANCE)->get();
         if ($running->isNotEmpty() && empty($args['replaces']) && empty($args['keep_others'])) {
             return ['started' => null, 'running' => $running->map(fn ($w) => ['id' => $w->id, 'what' => $w->describe()])->values()->all(),
                 'note' => 'Nothing started yet. Show him the reports already running and ask: stop them (or which of them) first, or keep them running too? Then call again with replaces = the ids to stop, or keep_others = true.'];
@@ -627,6 +637,32 @@ class AsfooraTools
             'still_running' => $others,
             'note' => 'Tell him it runs in the background with a push each time - nothing new is said too - until he says stop here.'
                 .($others ? ' Tell him which other reports still run (each is its own message) - if one of them was meant to be replaced, stop it now with watch_stop.' : '')];
+    }
+
+    /** Owner 2026-12-01: «أي موظف يبصم تبعتلي تقولي فلان بصم» */
+    private static function liveAlerts(array $args): array
+    {
+        $actor = self::actor();
+        if (! self::$chatId) {
+            throw new \InvalidArgumentException('No chat.');
+        }
+        $running = \App\Models\AsfooraWatch::where('asfoora_chat_id', self::$chatId)->where('kind', LiveAlerts::ATTENDANCE)->where('is_active', true);
+        if (($args['on'] ?? true) === false) {
+            $stopped = $running->get()->map->describe()->all();
+            $running->update(['is_active' => false]);
+
+            return ['stopped' => $stopped];
+        }
+        $ids = array_values(array_filter(array_map('intval', (array) ($args['staff'] ?? []))));
+        if ($ids && \App\Models\Staff::whereIn('id', $ids)->count() !== count($ids)) {
+            throw new \InvalidArgumentException('Some of those employee numbers do not exist - check the staff list.');
+        }
+        // one live alert per chat: a new ask replaces the old one
+        $running->update(['is_active' => false]);
+        $watch = \App\Models\AsfooraWatch::create(['asfoora_chat_id' => self::$chatId, 'staff_id' => $actor->id, 'kind' => LiveAlerts::ATTENDANCE,
+            'filters' => ['staff_ids' => $ids], 'every_minutes' => 0, 'next_run_at' => null, 'is_active' => true]);
+
+        return ['started' => $watch->describe(), 'id' => $watch->id, 'note' => 'Live from now on: each clock-in/out reaches him as it happens, until he stops it.'];
     }
 
     private static function watchStop(array $args): array
