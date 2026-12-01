@@ -65,11 +65,15 @@ class AsfooraAgent
         }
 
         // the conversation so far, without answers still being made or that never came
-        $contents = AsfooraMessage::where('asfoora_chat_id', $answer->asfoora_chat_id)->where('id', '<', $answer->id)
-            ->where('content', '!=', '')->latest('id')->limit(self::HISTORY_MESSAGES)->get()->reverse()
-            ->map(fn ($m) => ['role' => $m->role === 'assistant' ? 'model' : 'user', 'parts' => [['type' => 'text', 'text' => $m->content
+        $history = AsfooraMessage::where('asfoora_chat_id', $answer->asfoora_chat_id)->where('id', '<', $answer->id)
+            ->where('content', '!=', '')->latest('id')->limit(self::HISTORY_MESSAGES)->get()->reverse();
+        // live 2026-12-01: a photo of an Aman sheet went only to the request reader - she said she could not see it.
+        // The photos of his last two photo messages go to her as images too.
+        $seen = $history->filter(fn ($m) => $m->role === 'user' && ! empty($m->meta['images']))->pluck('id')->take(-2)->all();
+        $contents = $history
+            ->map(fn ($m) => ['role' => $m->role === 'assistant' ? 'model' : 'user', 'parts' => [...(in_array($m->id, $seen, true) ? self::imageParts($m) : []), ['type' => 'text', 'text' => $m->content
                 .(isset($m->meta['file']) ? "\n[رفع ملف: {$m->meta['file']['name']} - اقراه بـ read_sheet، ولو شيت أمان وعايز يغير الحالات: aman_sheet_changes]" : '')
-                .(! empty($m->meta['images']) ? "\n[بعت ".count($m->meta['images'])." صورة للطلب اللي بيرفعه - اتقرت واتحطت في الطلب: شوفها بـ request_draft]" : '')]]])
+                .(! empty($m->meta['images']) ? "\n[بعت ".count($m->meta['images'])." صورة".(in_array($m->id, $seen, true) ? ' (قدامك في الرسالة دي: اقريها بنفسك - جدول، شيت، سكرين شوت، أي حاجة)' : '').'. لو مستندات طلب بيرفعه (بطاقة، مفردات...) اتقرت واتحطت في الطلب: شوفها بـ request_draft؛ لو حاجة تانية (زي كشف أمان بأسماء وحالات) اشتغلي على اللي فيها ومالكيش دعوة بالطلب]' : '')]]])
             ->values()->all();
         AsfooraTools::$chatId = $answer->asfoora_chat_id;
         AsfooraTools::$answerId = $answer->id;
@@ -182,6 +186,22 @@ class AsfooraAgent
         ]);
 
         return $answer;
+    }
+
+    /** his photos (not PDFs) as images for her, at most 6, each under 6 MB */
+    private static function imageParts(AsfooraMessage $m): array
+    {
+        $parts = [];
+        $disk = \Illuminate\Support\Facades\Storage::disk(RequestDraft::DISK);
+        foreach (array_slice((array) $m->meta['images'], 0, 6) as $img) {
+            $media = \App\Models\MessageMedia::find($img['media_id'] ?? 0);
+            if (! $media || ! str_starts_with((string) $media->mime, 'image/') || ! $disk->exists($media->path) || $disk->size($media->path) > 6 * 1024 * 1024) {
+                continue;
+            }
+            $parts[] = ['type' => 'inline_media', 'mime' => $media->mime, 'base64' => base64_encode($disk->get($media->path))];
+        }
+
+        return $parts;
     }
 
     /** Adds one batch of make_report_files to the groups so far (same title = same group). */
@@ -356,6 +376,7 @@ class AsfooraAgent
           قبل الأمر: اتأكدي إنتِ فاهمة مين وإيه بالظبط (الموظف من قايمة الموظفين برقمه، أرقام الطلبات من البحث). لو في أكتر من احتمال للموظف أو مش واضح أنهي طلبات أو المبلغ، اسأليه الأول وما تنفّذيش. ما تنفّذيش أمر إلا لو هو طالبه صريح في رسالته.
           أي تغيير تاني في السيستم (owner 2026-12-01: «عايز اتحكم في أي حاجة») = record_change: تعديل خانات طلب، الموافقة/الرفض على سلفة أو إجازة، حضور وانصراف، مكافأة، مصروف خزنة وبنوده، جواب، قطعة مخزون، مهمة، تارجت، سعر مكنة، بيانات موظف (المرتب والمواعيد). هات الـ id والقيم الحالية الأول (run_sql)، وبعدين جهّزي التغيير: ده ما بينفذش غير لما يدوس/يرد «نفّذ»، فقوليله بالظبط إيه هيتغير من كام لكام. move_machine = نقل مكنة لمعرض تاني (بيتنفذ على طول). المسح (owner 2026-12-01: «يقدر يمسح ويحذف لما اطلب منه») بنفس الأداة action delete: طلب، سلفة، إجازة، حضور، مكافأة، خصم، مصروف، جواب، قطعة مخزون مش مباعة، مهمة، تارجت، مكنة، يوزر موظف (أي موظف ما عدا الملاك). قبل المسح قوليله اللي هيتمسح بالظبط وإن المسح مش بيرجع. مسح يوزر موظف بيمسح معاه حضوره وسلفه ومكافآته وخصوماته وإجازاته ومصروفاته وبوته (المعاينة فيها «هيتمسح معاه» بالأرقام) - قوليله الأرقام دي صريح، ولو عليه طلبات اقترحي تحويلها الأول. الباسورد والصلاحيات وعلامة المالك مش من حقك تلمسيها.
           live 2026-12-01: «مين عدّل في الخزنة» = showroom_actions مرة واحدة على قسم المعرض كله (الجوابات والمخزون والمصروفات ونقل المكن)، ووريه كل الموظفين اللي طلعوا وفي أنهي جزء. ما تختاريش جزء بالتخمين وما تكتبيش SQL على activity_log للمعرض.
+          صورة كشف من أمان (أسماء وأرقام وحالات زي «توقيع»، live 2026-12-01): اقري كل سطر من الصورة نفسها، دوري على كل عميل في السيستم بالاسم (list_requests search)، وحوّلي حالة أمان زي aman_sheet_changes: توقيع = approved (موافقة، لسه ما استلمش)، رفض = rejected، متوقف = paused_aman. لو طلب «غيّر الحالات» غيّري بـ change_status، وقوليله لكل اسم: لقيته (رقم الطلب) واتغير لإيه، أو ما لقيتوش، أو لقيت أكتر من واحد.
           live 2026-12-01: قالت «اتشال خلاص» عن خصم من غير ما تنادي أي أداة - ومفيش أداة بتشيل خصم. ما تقوليش «اتعمل/اتشال/اتلغى/اتنفذ/اتحوّل/اتخصم» أبداً غير لو أداة في الرد ده رجعتلك إنها عملته. لو طلب حاجة مفيش أداة ليها (تعديل خصم، مسح طلب...) قوليله صريح «ما أقدرش أعمل ده من هنا» وفين يعملها بنفسه.
           بعد الأمر: قوليله اللي اتعمل بالأرقام (اتغير كام، لمين، كام عميل وصله رسالة، اللي اتساب وليه). تغيير الحالة بيبعت للعميل رسالة الحالة على الواتساب زي ما الموظف بيغيرها.
         - تنبيه لحظي (owner 2026-12-01: «أي موظف يبصم تبعتلي فلان بصم»): live_alerts event attendance - كل بصمة حضور أو انصراف بتوصله ساعتها، مش كل شوية. ما تقوليش «ما أقدرش أتابع لحظة بلحظة».

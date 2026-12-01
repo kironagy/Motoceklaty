@@ -141,7 +141,8 @@ class RecordChanges
                 $parts[] = $n.' '.$label;
             }
         }
-        $requests = DB::table('installment_requests')->where('staff_id', $staffId)->count();
+        // live 2026-12-01: a request deleted in September was counted as his - only the live ones
+        $requests = DB::table('installment_requests')->where('staff_id', $staffId)->whereNull('deleted_at')->count();
 
         return ($parts ? implode('، ', $parts) : 'مفيش')
             .($requests ? ' - و'.$requests.' طلب عليه هيفضلوا من غير موظف (حوّلهم الأول لو عايزهم مع حد)' : '');

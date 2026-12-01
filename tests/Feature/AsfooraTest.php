@@ -800,4 +800,24 @@ class AsfooraTest extends TestCase
         $this->assertArrayHasKey('error', $tools::call('cancel_deduction', ['staff' => $manga->id]));
         $this->assertSame(1, \App\Models\EmployeeDeduction::count());
     }
+
+    /** Live 2026-12-01: a photo of an Aman sheet went only to the request reader - she said she could not see it */
+    public function test_she_sees_the_photos_he_sends(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(\App\Domain\Asfoora\RequestDraft::DISK);
+        \Illuminate\Support\Facades\Storage::disk(\App\Domain\Asfoora\RequestDraft::DISK)->put('asfoora-uploads/1/sheet.jpg', 'jpegbytes');
+        $owner = $this->staff(['is_hitler' => true]);
+        $media = \App\Models\MessageMedia::create(['message_id' => null, 'media_type' => 'image', 'mime' => 'image/jpeg', 'disk' => \App\Domain\Asfoora\RequestDraft::DISK,
+            'path' => 'asfoora-uploads/1/sheet.jpg', 'size' => 9, 'sha256' => hash('sha256', 'jpegbytes'), 'original_filename' => 'sheet.jpg', 'analysis' => ['source' => 'asfoora', 'staff_id' => $owner->id]]);
+        $fake = (new FakeAiProvider())->queue(new AiResponse(['شايفة 8 عملاء حالتهم توقيع'], [], 'STOP', ['total_tokens' => 1], 'bormaa:test', null, 1));
+        $this->app->instance(AiProvider::class, $fake);
+        $this->actingAs($owner, 'filament');
+
+        app(AsfooraAgent::class)->run(app(AsfooraAgent::class)->start(AsfooraChat::create(['staff_id' => $owner->id]), 'غيّر حالات دول',
+            ['images' => [['media_id' => $media->id, 'name' => 'sheet.jpg', 'url' => '/x', 'pdf' => false]]])->id);
+
+        $parts = collect($fake->lastRequest()->contents)->last()['parts'];
+        $this->assertSame(['inline_media', 'image/jpeg', base64_encode('jpegbytes')], [$parts[0]['type'], $parts[0]['mime'], $parts[0]['base64']]);
+        $this->assertStringContainsString('اقريها بنفسك', $parts[1]['text']);
+    }
 }
