@@ -171,7 +171,12 @@ class AsfooraWhatsappTest extends TestCase
         $this->postJson('/api/whatsapp/incoming-message', ['bot_id' => (string) $this->bot->id, 'wa_message_id' => 'P1', 'chat_jid' => '201011111111@s.whatsapp.net',
             'timestamp' => time(), 'type' => 'text', 'text' => 'عايز موتوسيكل'], ['X-BOT-TOKEN' => 'tok'])->assertJson(['asfoora' => 'denied']);
         $this->assertSame(0, WhatsappConversation::count());
-        $this->assertSame([], $this->sent());
+        // told once a day, not answered
+        $this->postJson('/api/whatsapp/incoming-message', ['bot_id' => (string) $this->bot->id, 'wa_message_id' => 'P2', 'chat_jid' => '201011111111@s.whatsapp.net',
+            'timestamp' => time(), 'type' => 'text', 'text' => 'رد'], ['X-BOT-TOKEN' => 'tok'])->assertJson(['asfoora' => 'denied']);
+        $this->assertCount(1, $this->sent());
+        $this->assertSame(['201011111111@s.whatsapp.net', 'مش مسموحلي أرد عليك 🙏'], [$this->sent()[0][1]['jid'], $this->sent()[0][1]['message']]);
+        $this->assertSame(0, AsfooraChat::count());
 
         // the system writing to a customer never picks her number
         $this->assertNull(DirectWhatsapp::conversation('201011111111'));

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Owner 2026-12-01: «عصفورة» has her own WhatsApp number (a bot with mode «asfoora»). It sits in the
  * staff group; when an owner mentions her (or replies to her), she answers him there, quoting him.
- * The listed numbers can also write to her number privately; strangers there get no answer.
+ * The listed numbers can also write to her number privately; anyone else is told once a day she may not answer.
  * Only the numbers listed on her number (asfoora_allowed, each with its employee) are answered, with
  * that employee's rights. Her actions (owners only) need the same go-ahead as in the page: she
  * prepares them, he replies «نفّذ» (or «الغي»).
@@ -70,14 +70,11 @@ class AsfooraWhatsapp
             return 'ignored';
         }
         $staff = self::allowedStaff($botId, $m['sender_phone'] ?? null);
-        // a stranger writing to her number privately gets nothing (it is not a customer line)
-        if (! $staff && ! $group) {
-            return 'denied';
-        }
         if (! $staff) {
             // said once a day per person, so a joke mention does not start a back-and-forth
             if (Cache::add('asfoora_wa_denied:'.$jid.':'.($m['sender_phone'] ?? '?'), 1, now()->addDay())) {
-                self::send($botId, $jid, 'أنا برد على الأرقام المسموحلها بس 🙏', $m['wa_message_id'] ?? null, 'asf_denied_'.md5($m['wa_message_id'] ?? $jid));
+                // owner 2026-12-01: privately «مش مسموحلي ارد عليك»
+                self::send($botId, $jid, $group ? 'أنا برد على الأرقام المسموحلها بس 🙏' : 'مش مسموحلي أرد عليك 🙏', $m['wa_message_id'] ?? null, 'asf_denied_'.md5($m['wa_message_id'] ?? $jid));
             }
 
             return 'denied';
