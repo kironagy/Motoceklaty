@@ -53,6 +53,10 @@ class AsfooraRecordChangesTest extends TestCase
         $advance->refresh();
         $this->assertSame(['approved', 700.0, $this->owner->id], [$advance->status, (float) $advance->amount, (int) $advance->reviewed_by]);
         $this->assertSame('applied', $action->fresh()->status);
+
+        // owner 2026-12-01: the log says who asked, through her
+        $log = \Spatie\Activitylog\Models\Activity::where('subject_type', EmployeeAdvanceRequest::class)->sole();
+        $this->assertSame([$this->owner->id, 'asfoora', 'approved', 'pending'], [(int) $log->causer_id, $log->properties['via'], $log->properties['attributes']['status'], $log->properties['old']['status']]);
     }
 
     public function test_protected_fields_and_other_tools_jobs_are_refused(): void
@@ -89,6 +93,10 @@ class AsfooraRecordChangesTest extends TestCase
         AsfooraTools::applyAction(AsfooraAction::findOrFail($r['_action']), $this->owner->id);
 
         $expense = TreasuryExpense::sole();
+        // a model with its own log is marked too, and not logged twice
+        $logs = \Spatie\Activitylog\Models\Activity::where('subject_type', TreasuryExpense::class)->where('subject_id', $expense->id)->where('event', 'created')->get();
+        $this->assertCount(1, $logs);
+        $this->assertSame('asfoora', $logs[0]->properties['via']);
         $this->assertSame([$expense->id, $expense->id], TreasuryExpenseItem::pluck('treasury_expense_id')->map(fn ($v) => (int) $v)->all());
     }
 

@@ -117,7 +117,7 @@ class TransferLog extends Page implements HasTable
                 Tables\Columns\TextColumn::make('by')->label('مين حوّله')
                     ->state(fn (Activity $r) => match (true) {
                         $r->causer_id === null => 'السيستم',
-                        $r->causer_type === Staff::class => $this->staffName($r->causer_id).(data_get($r->properties, 'via') === 'asfoora' ? ' (عن طريق عصفورة)' : ''),
+                        $r->causer_type === Staff::class => $this->staffName($r->causer_id).(data_get($r->properties, 'via') === 'asfoora' ? ' بواسطة عصفورة 🐦' : ''),
                         default => 'العميل',
                     })
                     ->color(fn (Activity $r) => $r->causer_id === null ? 'gray' : null),

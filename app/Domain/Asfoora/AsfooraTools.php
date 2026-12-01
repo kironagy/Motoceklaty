@@ -850,6 +850,7 @@ class AsfooraTools
         if ($amount !== null && ! isset($args['days'])) {
             $d->forceFill(['amount' => $amount])->save(); // exactly what he said
         }
+        RecordChanges::log($d->fresh(), 'created', self::actor()->id, $d->fresh()->getAttributes(), []);
 
         return ['deduction_id' => $d->id, 'employee' => $staff->name, 'days' => (float) $d->days, 'amount' => (float) $d->fresh()->amount, 'date' => $d->deduction_date->toDateString(), 'reason' => $d->reason];
     }
@@ -917,6 +918,7 @@ class AsfooraTools
         // kept in the log: there is no other copy once it is gone
         \Illuminate\Support\Facades\Log::info('Asfoora cancelled a deduction', ['by' => $actor->id, 'row' => $d->getAttributes()]);
         $d->delete();
+        RecordChanges::log($d, 'deleted', $actor->id, [], $d->getAttributes());
 
         return ['cancelled' => $row];
     }
@@ -1199,7 +1201,7 @@ class AsfooraTools
                     }
                 }
                 $rows[] = ['القسم' => $label, 'العنصر' => $item.' #'.$log->subject_id, 'الحركة' => $event[$log->event] ?? (string) $log->event,
-                    'الموظف' => $name($log->causer_id), 'الوقت' => Carbon::parse($log->created_at)->format('Y-m-d h:i A'), 'اللي اتغير' => implode(' | ', array_slice($changes, 0, 8))];
+                    'الموظف' => $name($log->causer_id).(($p['via'] ?? null) === 'asfoora' ? ' بواسطة عصفورة' : ''), 'الوقت' => Carbon::parse($log->created_at)->format('Y-m-d h:i A'), 'اللي اتغير' => implode(' | ', array_slice($changes, 0, 8))];
             }
         }
         // a machine moved between showrooms is its own table, not in the log

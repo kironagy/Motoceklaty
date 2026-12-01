@@ -137,6 +137,7 @@ class RecordChanges
                             $record->fill($fields);
                             self::reviewed($record, $staffId);
                             $record->save();
+                            self::log($record, 'created', $staffId, $record->getAttributes(), []);
                             $created[$it['op']] = $record->getKey();
                             $done++;
 
@@ -152,10 +153,14 @@ class RecordChanges
                         if ($it['action'] === 'delete') {
                             \Illuminate\Support\Facades\Log::info('Asfoora deleted a record', ['by' => $staffId, 'model' => $it['model'], 'row' => $record->getAttributes()]);
                             $record->delete();
+                            self::log($record, 'deleted', $staffId, [], $record->getAttributes());
                         } else {
                             $record->fill($fields);
                             self::reviewed($record, $staffId);
+                            $old = array_intersect_key($record->getOriginal(), $record->getDirty());
+                            $new = $record->getDirty();
                             $record->save();
+                            self::log($record, 'updated', $staffId, $new, $old);
                         }
                         $done++;
                     });
@@ -183,6 +188,21 @@ class RecordChanges
         $parts = collect($it['after'])->map(fn ($v, $f) => $f.': '.(array_key_exists($f, $it['before']) ? self::plain($it['before'][$f]).' ← ' : '').self::plain($v));
 
         return $head.': '.$parts->implode('، ');
+    }
+
+    /**
+     * Owner 2026-12-01: every change through her shows in the log as «فلان بواسطة عصفورة». Models that keep
+     * their own log (requests, letters, inventory, treasury) already wrote it; the rest get one row here.
+     */
+    public static function log(Model $record, string $event, int $staffId, array $new, array $old): void
+    {
+        if (in_array(\Spatie\Activitylog\Traits\LogsActivity::class, class_uses_recursive($record), true)) {
+            return;
+        }
+        $clean = fn (array $a) => array_diff_key($a, array_flip(['updated_at', 'created_at', 'password', 'remember_token']));
+        activity()->performedOn($record)->causedBy(\App\Models\Staff::find($staffId))->event($event)
+            ->withProperties(array_filter(['attributes' => $clean($new), 'old' => $clean($old), 'via' => 'asfoora']))
+            ->log($event);
     }
 
     /** a reviewed request (advance, vacation) records who decided it */

@@ -50,6 +50,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Owner 2026-12-01: anything done through «عصفورة» says so in every log - «فلان بواسطة عصفورة»
+        \Spatie\Activitylog\Models\Activity::creating(function ($activity) {
+            if (\App\Models\InstallmentRequest::$via) {
+                $activity->properties = collect($activity->properties)->put('via', \App\Models\InstallmentRequest::$via);
+            }
+        });
+
         // Owner 2026-11-26: every employee action reaches the owners («الحق! فلان نقل طلب لفلان»)
         \Spatie\Activitylog\Models\Activity::created(function ($activity) {
             try {

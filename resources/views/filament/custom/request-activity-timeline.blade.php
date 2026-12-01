@@ -1064,7 +1064,7 @@
 
                                         <div class="mg-user-action">
                                             @if(($activity->properties['via'] ?? null) === 'asfoora')
-                                                🐦 عن طريق عصفورة - هو اللي طلب منها
+                                                🐦 تم التنفيذ من خلال {{ $causerName }} بواسطة عصفورة
                                             @else
                                                 قام بتعديل بيانات الطلب
                                             @endif
