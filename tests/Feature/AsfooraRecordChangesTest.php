@@ -148,6 +148,28 @@ class AsfooraRecordChangesTest extends TestCase
         $this->assertNull(Staff::find($this->mahmoud->id));
     }
 
+    /** Live 2026-12-01: deleting Hossam T took his WhatsApp bot with its customers; Rodina's failed on a request's application */
+    public function test_a_deleted_employees_bot_moves_to_the_owner_with_its_customers(): void
+    {
+        $bot = \App\Models\WhatsappBot::create(['name' => 'بوت محمود', 'staff_id' => $this->mahmoud->id, 'whatsapp_phone_number_id' => 'b1', 'is_active' => true]);
+        $customer = \App\Models\Customer::create(['whatsapp_bot_id' => $bot->id, 'jid' => '201000000001@s.whatsapp.net', 'phone' => '201000000001']);
+
+        $r = $this->prepare([['model' => 'staff', 'action' => 'delete', 'id' => $this->mahmoud->id]]);
+        $this->assertStringContainsString('هيتنقل باسمك', $r['preview'][0]);
+        AsfooraTools::applyAction(AsfooraAction::findOrFail($r['_action']), $this->owner->id);
+
+        $this->assertNull(Staff::find($this->mahmoud->id));
+        $this->assertSame($this->owner->id, (int) $bot->fresh()->staff_id);
+        $this->assertNotNull(\App\Models\Customer::find($customer->id));
+    }
+
+    public function test_an_employee_with_treasury_expenses_is_not_deleted_from_here(): void
+    {
+        DB::table('treasury_expenses')->insert(['staff_id' => $this->mahmoud->id, 'total_amount' => 10, 'expense_date' => '2026-12-01', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->assertStringContainsString('treasury expenses', $this->prepare([['model' => 'staff', 'action' => 'delete', 'id' => $this->mahmoud->id]])['error']);
+    }
+
     /** Live 2026-12-01: in the page too, a typed «نفذ» runs her prepared change instead of a new question */
     public function test_his_word_in_the_page_runs_the_prepared_change(): void
     {

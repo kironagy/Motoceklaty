@@ -134,7 +134,7 @@ class RecordChanges
     public static function staffCascade(int $staffId): string
     {
         $gone = ['attendances' => 'يوم حضور', 'employee_advance_requests' => 'سلفة', 'employee_bonuses' => 'مكافأة', 'employee_deductions' => 'خصم',
-            'employee_vacation_requests' => 'إجازة', 'treasury_expenses' => 'مصروف خزنة', 'whatsapp_bots' => 'بوت واتساب', 'daily_tasks' => 'مهمة'];
+            'employee_vacation_requests' => 'إجازة', 'daily_tasks' => 'مهمة'];
         $parts = [];
         foreach ($gone as $table => $label) {
             $column = $table === 'daily_tasks' ? 'assigned_to' : 'staff_id';
@@ -146,7 +146,10 @@ class RecordChanges
         // live 2026-12-01: a request deleted in September was counted as his - only the live ones
         $requests = DB::table('installment_requests')->where('staff_id', $staffId)->whereNull('deleted_at')->count();
 
+        $bots = DB::table('whatsapp_bots')->where('staff_id', $staffId)->pluck('name')->all();
+
         return ($parts ? implode('، ', $parts) : 'مفيش')
+            .($bots ? ' - وبوته ('.implode('، ', $bots).') مش هيتمسح: هيتنقل باسمك بعملائه ومحادثاته' : '')
             .($requests ? ' - و'.$requests.' طلب عليه هيفضلوا من غير موظف (حوّلهم الأول لو عايزهم مع حد)' : '');
     }
 
@@ -155,6 +158,10 @@ class RecordChanges
     {
         if ($key === 'staff' && ($record->is_hitler || (int) $record->getKey() === (int) auth('filament')->id())) {
             throw new \InvalidArgumentException("{$record->name} is an owner (or you) - an owner is never deleted.");
+        }
+        // the treasury's history would go with him (the database cascades) - not through a chat
+        if ($key === 'staff' && ($n = DB::table('treasury_expenses')->where('staff_id', $record->getKey())->count())) {
+            throw new \InvalidArgumentException("{$record->name} recorded {$n} treasury expenses - deleting him deletes them. Tell the owner; it is not done from here.");
         }
         if ($key === 'inventory_item' && $record->sold_at && ! $record->returned_at) {
             throw new \InvalidArgumentException('That piece is sold (its letter holds the sale) - delete the letter, or return it first.');
@@ -194,6 +201,11 @@ class RecordChanges
                             return;
                         }
                         if ($it['action'] === 'delete') {
+                            // live 2026-12-01: deleting Hossam T took his WhatsApp bot, and with it its customers and
+                            // their applications (the database cascades). His numbers stay: they move to the owner.
+                            if ($it['model'] === 'staff') {
+                                DB::table('whatsapp_bots')->where('staff_id', $record->getKey())->update(['staff_id' => $staffId]);
+                            }
                             \Illuminate\Support\Facades\Log::info('Asfoora deleted a record', ['by' => $staffId, 'model' => $it['model'], 'row' => $record->getAttributes()]);
                             $record->delete();
                             self::log($record, 'deleted', $staffId, [], $record->getAttributes());
