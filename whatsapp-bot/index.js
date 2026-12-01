@@ -11,6 +11,7 @@ const {
 } = require('@whiskeysockets/baileys');
 
 const pino = require('pino');
+const asfooraMention = require('./asfoora-mention');
 const axios = require('axios');
 const express = require('express');
 const QRCode = require('qrcode');
@@ -892,10 +893,54 @@ function recoverHistory(sock, botId, messages, syncType) {
     }
 }
 
+/**
+ * Owner 2026-12-01: a group message that mentions this number or replies to it goes to Laravel,
+ * which answers only when the number is «عصفورة»'s and the sender is an owner.
+ */
+async function forwardAsfooraMention(sock, botId, msg) {
+    try {
+        const hit = asfooraMention.mentionFor(msg, sock?.user);
+
+        if (!hit) return;
+
+        const messageId = `${botId}_${msg.key.id}`;
+
+        if (handledMessages.has(messageId)) return;
+        handledMessages.add(messageId);
+        // her answer quotes it
+        recentRawMessages.set(messageId, msg);
+
+        const url = String(process.env.LARAVEL_WEBHOOK_URL || '').replace(/incoming-message\/?$/, 'asfoora-mention');
+        const payload = {
+            bot_id: botId,
+            chat_jid: msg.key.remoteJid,
+            wa_message_id: messageId,
+            sender_phone: await asfooraMention.senderPhone(sock, msg),
+            push_name: msg.pushName || null,
+            text: getMessageText(msg) || null,
+            quoted: hit.quoted,
+        };
+
+        console.log(`🐦 group mention ${msg.key.remoteJid} from ${payload.sender_phone || '?'}: ${payload.text || ''}`);
+        await axios.post(url, payload, {
+            headers: { 'X-BOT-TOKEN': process.env.BOT_TOKEN, 'Content-Type': 'application/json', Accept: 'application/json' },
+            timeout: 30000,
+        });
+    } catch (error) {
+        console.error('asfoora mention error:', error?.response?.data || error?.message || error);
+    }
+}
+
 async function handleIncomingMessage(sock, botId, msg, { recovered = false } = {}) {
     const originalFrom = msg.key.remoteJid;
 
-    if (!originalFrom || originalFrom === 'status@broadcast' || originalFrom.endsWith('@g.us')) {
+    if (originalFrom && originalFrom.endsWith('@g.us')) {
+        if (!recovered) await forwardAsfooraMention(sock, botId, msg);
+
+        return;
+    }
+
+    if (!originalFrom || originalFrom === 'status@broadcast') {
         return;
     }
 

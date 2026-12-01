@@ -1,0 +1,116 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Agent\Providers\AiProvider;
+use App\Agent\Providers\AiResponse;
+use App\Agent\Providers\FakeAiProvider;
+use App\Domain\Conversations\DirectWhatsapp;
+use App\Models\AsfooraAction;
+use App\Models\AsfooraChat;
+use App\Models\Staff;
+use App\Models\WhatsappBot;
+use App\Models\WhatsappConversation;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Owner 2026-12-01: «عصفورة» answers owners who mention her in the staff WhatsApp group, from her own number. */
+class AsfooraWhatsappTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const GROUP = '120363000000@g.us';
+
+    private Staff $owner;
+
+    private WhatsappBot $bot;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['app.env' => 'local', 'services.whatsapp.worker_url' => 'http://worker.test', 'services.whatsapp.bot_token' => 'tok']);
+        Http::fake(['worker.test/*' => Http::response(['ok' => true, 'wa_message_id' => 'x'])]);
+        $this->owner = Staff::create(['name' => 'El Hawi', 'email' => 'h@x.test', 'password' => 'secret', 'is_admin' => true, 'is_super_admin' => true,
+            'is_hitler' => true, 'notify_whatsapp' => '01012345678']);
+        $this->bot = WhatsappBot::create(['name' => 'عصفورة', 'staff_id' => $this->owner->id, 'whatsapp_phone_number_id' => 'asf', 'is_active' => true,
+            'session_status' => 'connected', 'mode' => 'asfoora']);
+    }
+
+    private function mention(array $data = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/whatsapp/asfoora-mention', $data + [
+            'bot_id' => (string) $this->bot->id, 'chat_jid' => self::GROUP, 'wa_message_id' => $this->bot->id.'_M1',
+            'sender_phone' => '201012345678', 'text' => '@99887766',
+            'quoted' => ['text' => 'الشباب عملت ايه انهارده؟ @all', 'from_me' => false],
+        ], ['X-BOT-TOKEN' => 'tok']);
+    }
+
+    /** @return list<array> what was sent to the worker */
+    private function sent(): array
+    {
+        return Http::recorded()->map(fn ($pair) => [$pair[0]->url(), $pair[0]->data()])->values()->all();
+    }
+
+    public function test_an_owner_mention_is_answered_in_the_group_quoting_him(): void
+    {
+        $fake = (new FakeAiProvider())->queue(new AiResponse(['النهارده اترفع **12 طلب**.'], [], 'STOP', ['total_tokens' => 10], 'bormaa:test', null, 1));
+        $this->app->instance(AiProvider::class, $fake);
+
+        $this->mention()->assertOk()->assertJson(['result' => 'asked']);
+        $this->app->terminate();
+
+        $chat = AsfooraChat::sole();
+        $this->assertSame([$this->owner->id, self::GROUP, $this->bot->id], [$chat->staff_id, $chat->whatsapp_jid, (int) $chat->whatsapp_bot_id]);
+        $question = $chat->messages()->where('role', 'user')->value('content');
+        $this->assertStringContainsString('الشباب عملت ايه انهارده؟', $question);
+        $this->assertStringNotContainsString('99887766', $question);
+        $this->assertStringContainsString('جروب الشغل على واتساب', $fake->lastRequest()->system);
+        $this->assertStringContainsString('El Hawi', $fake->lastRequest()->system);
+
+        [[$url, $body]] = $this->sent();
+        $this->assertSame('http://worker.test/send-message', $url);
+        $this->assertSame([self::GROUP, $this->bot->id.'_M1'], [$body['jid'], $body['quoted_message']]);
+        $this->assertStringContainsString('12 طلب', $body['message']);
+    }
+
+    public function test_someone_who_is_not_an_owner_is_told_once_and_not_answered(): void
+    {
+        $this->mention(['sender_phone' => '201099999999'])->assertJson(['result' => 'denied']);
+        $this->mention(['sender_phone' => '201099999999', 'wa_message_id' => 'M2'])->assertJson(['result' => 'denied']);
+
+        $this->assertCount(1, $this->sent());
+        $this->assertStringContainsString('الملاك بس', $this->sent()[0][1]['message']);
+        $this->assertSame(0, AsfooraChat::count());
+    }
+
+    public function test_a_customer_bot_in_a_group_does_nothing(): void
+    {
+        $this->bot->update(['mode' => 'live']);
+
+        $this->mention()->assertJson(['result' => 'ignored']);
+        $this->assertSame([], $this->sent());
+    }
+
+    public function test_her_prepared_change_waits_for_his_word(): void
+    {
+        $chat = AsfooraChat::create(['staff_id' => $this->owner->id, 'whatsapp_jid' => self::GROUP, 'whatsapp_bot_id' => $this->bot->id]);
+        $action = AsfooraAction::create(['asfoora_chat_id' => $chat->id, 'kind' => 'aman_status', 'payload' => ['changes' => []], 'status' => 'pending']);
+
+        $this->mention(['text' => 'الغي', 'quoted' => ['text' => 'جهزت التغيير', 'from_me' => true]])->assertJson(['result' => 'cancelled']);
+
+        $this->assertSame('cancelled', $action->fresh()->status);
+        $this->assertStringContainsString('لغيتها', $this->sent()[0][1]['message']);
+    }
+
+    public function test_her_number_never_takes_customers(): void
+    {
+        $this->postJson('/api/whatsapp/incoming-message', ['bot_id' => (string) $this->bot->id, 'wa_message_id' => 'P1', 'chat_jid' => '201011111111@s.whatsapp.net',
+            'timestamp' => time(), 'type' => 'text', 'text' => 'عايز موتوسيكل'], ['X-BOT-TOKEN' => 'tok'])->assertJson(['ignored' => 'asfoora']);
+        $this->assertSame(0, WhatsappConversation::count());
+
+        // the system writing to a customer never picks her number
+        $this->assertNull(DirectWhatsapp::conversation('201011111111'));
+    }
+}

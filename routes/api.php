@@ -4,6 +4,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\WhatsappBotController;
 
 Route::post('/whatsapp/incoming-message', [WhatsappBotController::class, 'incomingMessage']);
+// Owner 2026-12-01: an owner mentions «عصفورة» in the staff group
+Route::post('/whatsapp/asfoora-mention', [WhatsappBotController::class, 'asfooraMention']);
 Route::get('/whatsapp/latest-active-bot', [WhatsappBotController::class, 'latestActiveBotId']);
 Route::get('/test', function () {
     return response()->json(['ok' => true]);

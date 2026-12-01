@@ -15,6 +15,11 @@ class WhatsappBotController extends Controller
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
+        // Owner 2026-12-01: «عصفورة»'s own number never talks to customers - its private chats are not conversations
+        if (\App\Domain\Asfoora\AsfooraWhatsapp::isAsfooraBot($request->input('bot_id'))) {
+            return response()->json(['ok' => true, 'ignored' => 'asfoora']);
+        }
+
         $result = $ingestion->ingest($request->all());
 
         if (! $result['ok'] && isset($result['errors'])) {
@@ -27,13 +32,28 @@ class WhatsappBotController extends Controller
         ]);
     }
 
+    /** Owner 2026-12-01: a group message that mentions «عصفورة» (or replies to her), from her number */
+    public function asfooraMention(Request $request)
+    {
+        if ($request->header('X-BOT-TOKEN') !== config('services.whatsapp.bot_token')) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+        $data = $request->validate([
+            'bot_id' => ['required'], 'chat_jid' => ['required', 'string', 'max:100'], 'wa_message_id' => ['required', 'string', 'max:200'],
+            'sender_phone' => ['nullable', 'string', 'max:40'], 'push_name' => ['nullable', 'string', 'max:200'],
+            'text' => ['nullable', 'string', 'max:8000'], 'quoted' => ['nullable', 'array'],
+        ]);
+
+        return response()->json(['ok' => true, 'result' => \App\Domain\Asfoora\AsfooraWhatsapp::receive($data)]);
+    }
+
     public function latestActiveBotId(Request $request)
     {
         if ($request->header('X-BOT-TOKEN') !== config('services.whatsapp.bot_token')) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
-        $bot = WhatsappBot::where('is_active', true)->latest('id')->first()
+        $bot = WhatsappBot::where('is_active', true)->where('mode', '!=', \App\Domain\Asfoora\AsfooraWhatsapp::MODE)->latest('id')->first()
             ?? WhatsappBot::latest('id')->first();
 
         return response()->json([

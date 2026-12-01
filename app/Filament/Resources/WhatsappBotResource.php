@@ -115,14 +115,18 @@ class WhatsappBotResource extends Resource
                         ->options([
                             'training' => 'تعليمي',
                             'live' => 'لايف',
+                            // Owner 2026-12-01: her own number - answers owners in the staff group, never customers
+                            'asfoora' => 'عصفورة',
                         ])
                         ->icons([
                             'training' => 'heroicon-o-academic-cap',
                             'live' => 'heroicon-o-bolt',
+                            'asfoora' => 'heroicon-o-sparkles',
                         ])
                         ->colors([
                             'training' => 'warning',
                             'live' => 'success',
+                            'asfoora' => 'info',
                         ])
                         ->default('live')
                         ->inline()

@@ -23,7 +23,8 @@ class DirectWhatsapp
 
     public static function conversation(string $phone, ?string $status = null): ?WhatsappConversation
     {
-        $live = WhatsappBot::query()->where('is_active', true)->whereNull('archived_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        // Owner 2026-12-01: «عصفورة»'s own number is only for the staff group
+        $live = WhatsappBot::query()->where('is_active', true)->whereNull('archived_at')->where('mode', '!=', \App\Domain\Asfoora\AsfooraWhatsapp::MODE)->pluck('id')->map(fn ($id) => (int) $id)->all();
         $connected = app(BotSessions::class)->connected();
         $bots = $connected === null ? $live : array_values(array_intersect($connected, $live));
 

@@ -172,7 +172,12 @@ class SendOwnerWhatsapp implements ShouldQueue
     /** the report's tables as a public .xlsx (a random name, removed after two days); null = no table */
     private function excel(): ?array
     {
-        $message = $this->messageId ? \App\Models\AsfooraMessage::find($this->messageId) : null;
+        return self::excelFor($this->messageId ? \App\Models\AsfooraMessage::find($this->messageId) : null);
+    }
+
+    /** also «عصفورة»'s answers in the WhatsApp group (owner 2026-12-01) */
+    public static function excelFor(?\App\Models\AsfooraMessage $message): ?array
+    {
         if (! $message || (empty($message->meta['tables']) && self::tables($message->content) === [])) {
             return null;
         }
