@@ -42,7 +42,7 @@ class WhatsappBotController extends Controller
         $data = $request->validate([
             'bot_id' => ['required'], 'chat_jid' => ['required', 'string', 'max:100'], 'wa_message_id' => ['required', 'string', 'max:200'],
             'sender_phone' => ['nullable', 'string', 'max:40'], 'push_name' => ['nullable', 'string', 'max:200'],
-            'text' => ['nullable', 'string', 'max:8000'], 'quoted' => ['nullable', 'array'],
+            'text' => ['nullable', 'string', 'max:8000'], 'quoted' => ['nullable', 'array'], 'media' => ['nullable', 'array', 'max:15'],
         ]);
 
         return response()->json(['ok' => true, 'result' => \App\Domain\Asfoora\AsfooraWhatsapp::receive($data)]);

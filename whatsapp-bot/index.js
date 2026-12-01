@@ -966,12 +966,16 @@ async function forwardAsfooraMention(sock, botId, msg) {
             push_name: msg.pushName || null,
             text: getMessageText(msg) || null,
             quoted: hit.quoted,
+            // Owner 2026-12-01: a photo (or PDF) for a request, or a voice note she listens to
+            media: await extractMediaBase64(msg, botId).then(m => (m ? [m] : [])).catch(() => []),
         };
 
         console.log(`🐦 group mention ${msg.key.remoteJid} from ${payload.sender_phone || '?'}: ${payload.text || ''}`);
         const response = await axios.post(url, payload, {
             headers: { 'X-BOT-TOKEN': process.env.BOT_TOKEN, 'Content-Type': 'application/json', Accept: 'application/json' },
             timeout: 30000,
+            maxBodyLength: Infinity,
+            maxContentLength: Infinity,
         });
 
         // Owner 2026-12-01: «مش بيبان عندي أي حاجة» - she marks his message 👀 and types until her answer goes out
