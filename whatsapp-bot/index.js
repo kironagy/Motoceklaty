@@ -893,6 +893,31 @@ function recoverHistory(sock, botId, messages, syncType) {
     }
 }
 
+/** «typing…» in a chat until a message is sent there (or 3 minutes): WhatsApp drops it after ~10 s, so it is renewed */
+const typingTimers = new Map();
+
+function startTyping(sock, botId, jid) {
+    const key = `${botId}|${jid}`;
+    stopTyping(botId, jid);
+    const until = Date.now() + 3 * 60 * 1000;
+    const tick = () => {
+        if (Date.now() > until || sessions[botId] !== sock) return stopTyping(botId, jid);
+        sock.sendPresenceUpdate('composing', jid).catch(() => {});
+    };
+    tick();
+    typingTimers.set(key, setInterval(tick, 8000));
+}
+
+function stopTyping(botId, jid) {
+    const key = `${botId}|${jid}`;
+    const timer = typingTimers.get(key);
+
+    if (!timer) return;
+    clearInterval(timer);
+    typingTimers.delete(key);
+    sessions[botId]?.sendPresenceUpdate('paused', jid).catch(() => {});
+}
+
 /**
  * Owner 2026-12-01: a group message that mentions this number or replies to it goes to Laravel,
  * which answers only when the number is «عصفورة»'s and the sender is an owner.
@@ -922,10 +947,16 @@ async function forwardAsfooraMention(sock, botId, msg) {
         };
 
         console.log(`🐦 group mention ${msg.key.remoteJid} from ${payload.sender_phone || '?'}: ${payload.text || ''}`);
-        await axios.post(url, payload, {
+        const response = await axios.post(url, payload, {
             headers: { 'X-BOT-TOKEN': process.env.BOT_TOKEN, 'Content-Type': 'application/json', Accept: 'application/json' },
             timeout: 30000,
         });
+
+        // Owner 2026-12-01: «مش بيبان عندي أي حاجة» - she marks his message 👀 and types until her answer goes out
+        if (response?.data?.result === 'asked') {
+            sock.sendMessage(msg.key.remoteJid, { react: { text: '👀', key: msg.key } }).catch(() => {});
+            startTyping(sock, botId, msg.key.remoteJid);
+        }
     } catch (error) {
         console.error('asfoora mention error:', error?.response?.data || error?.message || error);
     }
@@ -1472,6 +1503,7 @@ app.post('/send-message', checkToken, async (req, res) => {
                 await contactBook.ensureSaved(sock, botId, jid);
                 await seenBeforeReply(sock, botId, jid);
 
+                stopTyping(botId, jid);
                 const sent = await sendTextSafely(sock, jid, text, quotedMsg, isCancelled, attention.pressure(botId));
                 const waMessageId = sent?.key?.id ? `${botId}_${sent.key.id}` : null;
 

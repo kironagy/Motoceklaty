@@ -117,6 +117,17 @@ class AsfooraWhatsappTest extends TestCase
         $this->assertSame(['01012345678', '01198765432'], array_column($this->bot->fresh()->asfoora_allowed, 'phone'));
     }
 
+    /** Live 2026-12-01: she answered «اتشال خلاص» about a deduction without calling anything */
+    public function test_a_done_with_no_command_behind_it_is_flagged(): void
+    {
+        $this->app->instance(AiProvider::class, (new FakeAiProvider())->queue(new AiResponse(['تمام يا صاحبي، اتشال خلاص.'], [], 'STOP', ['total_tokens' => 1], 'bormaa:test', null, 1)));
+
+        $this->mention(['text' => 'شيل الخصم'])->assertJson(['result' => 'asked']);
+        $this->app->terminate();
+
+        $this->assertStringContainsString('ما اتنفذش أي أمر', $this->sent()[0][1]['message']);
+    }
+
     public function test_a_customer_bot_in_a_group_does_nothing(): void
     {
         $this->bot->update(['mode' => 'live']);
