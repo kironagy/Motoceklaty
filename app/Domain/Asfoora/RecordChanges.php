@@ -115,7 +115,9 @@ class RecordChanges
         if (count($items) > self::MAX_OPS) {
             throw new \InvalidArgumentException('That is more than '.self::MAX_OPS.' records in one go - split it.');
         }
-        $action = AsfooraAction::create(['asfoora_chat_id' => $chatId, 'kind' => self::KIND, 'payload' => ['items' => $items], 'status' => 'pending']);
+        // live 2026-12-01: four identical deletes piled up waiting - the newest replaces the ones before it
+        AsfooraAction::where('asfoora_chat_id', $chatId)->where('kind', self::KIND)->where('status', 'pending')->update(['status' => 'cancelled']);
+        $action = AsfooraAction::create(['asfoora_chat_id' => $chatId, 'kind' => self::KIND, 'payload' => ['items' => $items, 'answer_id' => AsfooraTools::$answerId], 'status' => 'pending']);
 
         return [
             '_action' => $action->id,

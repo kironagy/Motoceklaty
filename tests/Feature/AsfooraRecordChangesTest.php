@@ -147,4 +147,16 @@ class AsfooraRecordChangesTest extends TestCase
         AsfooraTools::applyAction(AsfooraAction::findOrFail($r['_action']), $this->owner->id);
         $this->assertNull(Staff::find($this->mahmoud->id));
     }
+
+    /** Live 2026-12-01: in the page too, a typed «نفذ» runs her prepared change instead of a new question */
+    public function test_his_word_in_the_page_runs_the_prepared_change(): void
+    {
+        $advance = EmployeeAdvanceRequest::create(['staff_id' => $this->mahmoud->id, 'amount' => 500, 'request_date' => '2026-12-01', 'reason' => 'x']);
+        $r = $this->prepare([['model' => 'advance', 'action' => 'update', 'id' => $advance->id, 'fields' => ['status' => 'approved']]]);
+
+        \Livewire\Livewire::test(\App\Filament\Pages\Asfoora::class)->call('openChat', AsfooraTools::$chatId)->set('question', 'نفذ يا ولد')->call('ask');
+
+        $this->assertSame(['approved', 'applied'], [$advance->fresh()->status, AsfooraAction::find($r['_action'])->status]);
+        $this->assertStringContainsString('اتنفّذ: 1', AsfooraChat::find(AsfooraTools::$chatId)->messages()->where('role', 'assistant')->latest('id')->value('content'));
+    }
 }

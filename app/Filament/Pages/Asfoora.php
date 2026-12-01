@@ -166,6 +166,29 @@ class Asfoora extends Page
         $chat = $this->chatId ? $this->myChats()->find($this->chatId) : null;
         $chat ??= AsfooraChat::create(['staff_id' => auth()->id()]);
         $this->chatId = $chat->id;
+
+        // live 2026-12-01: «نفذ يا ولد، نفذ» went to her as a new question and she prepared it again - his
+        // word on her prepared change is the button, as on WhatsApp
+        $pending = \App\Models\AsfooraAction::where('asfoora_chat_id', $chat->id)->where('status', 'pending')->latest('id')->first();
+        if ($pending && ! $this->images && ! $this->attached && \App\Domain\Asfoora\AsfooraWhatsapp::isGo($question)) {
+            $this->question = '';
+            $chat->messages()->create(['role' => 'user', 'content' => $question]);
+            $this->applyAction($pending->id);
+            $r = $pending->fresh()->result ?? [];
+            $chat->messages()->create(['role' => 'assistant', 'content' => '✅ اتنفّذ: '.($r['done'] ?? 0).' تغيير'
+                .(! empty($r['skipped']) ? "\n\n".count($r['skipped']).' اتساب لأنه اتغير من ساعة المعاينة.' : '')
+                .(! empty($r['failed']) ? "\n\n".count($r['failed']).' ما اتعملش: '.implode(' | ', array_slice($r['failed'], 0, 3)) : '')]);
+
+            return;
+        }
+        if ($pending && ! $this->images && ! $this->attached && \App\Domain\Asfoora\AsfooraWhatsapp::isStop($question)) {
+            $this->question = '';
+            $chat->messages()->create(['role' => 'user', 'content' => $question]);
+            $this->cancelAction($pending->id);
+            $chat->messages()->create(['role' => 'assistant', 'content' => 'تمام، لغيتها ومفيش حاجة اتغيرت.']);
+
+            return;
+        }
         $this->question = '';
         $meta = $this->attached ? ['file' => $this->attached] : [];
         $this->attached = null;

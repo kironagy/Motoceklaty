@@ -27,9 +27,31 @@ class AsfooraWhatsapp
 {
     public const MODE = 'asfoora';
 
-    private const GO = '/^\s*(?:تمام\s*|اه\s*|أيوه\s*)?(?:نف+[ذد]|نف+[ذد]ها|نف+[ذد]\s*يا\s*عصفور[ةه])\s*[.!؟?]*\s*$/u';
+    /**
+     * His go-ahead for her prepared change. Live 2026-12-01: «نفذ يا ولد، نفذ» (a voice note) was not one -
+     * only a bare typed «نفذ» was - so she prepared the delete four times. Any short message with the word is.
+     */
+    public static function isGo(string $text): bool
+    {
+        $t = self::bare($text);
 
-    private const STOP = '/^\s*(?:الغ[يى]|الغيها|إلغ[يى]|كنسل|لا\s*متنف+[ذد]ش?)\s*[.!؟?]*\s*$/u';
+        return $t !== '' && count(preg_split('/\s+/u', $t)) <= 8 && ! preg_match('/(?:لا|ما|مت)\s*(?:ت)?نف+[ذد]|متنف+[ذد]ش/u', $t)
+            && (bool) preg_match('/(?<!\p{L})(?:نف+[ذد]|نف+[ذد]ها|دوس|اكد|أكد|موافق)(?!\p{L})/u', $t);
+    }
+
+    public static function isStop(string $text): bool
+    {
+        $t = self::bare($text);
+
+        return $t !== '' && count(preg_split('/\s+/u', $t)) <= 8
+            && (bool) preg_match('/(?<!\p{L})(?:[اإ]لغ[يى](?:ها|هم|ه)?|كنسل|بلاش)(?!\p{L})|(?:لا|ما|مت)\s*(?:ت)?نف+[ذد]|متنف+[ذد]ش/u', $t);
+    }
+
+    /** no diacritics, no punctuation, «🎙️» gone */
+    private static function bare(string $text): string
+    {
+        return trim(preg_replace(['/[\x{064B}-\x{0652}\x{0640}]/u', '/[^\p{L}\p{N}\s]/u', '/\s+/u'], ['', ' ', ' '], $text));
+    }
 
     public static function isAsfooraBot(mixed $botId): bool
     {
@@ -86,31 +108,11 @@ class AsfooraWhatsapp
             $chat->update(['whatsapp_bot_id' => $botId]);
         }
         $text = self::clean((string) ($m['text'] ?? ''));
-        // «نفّذ» and «نفذ» are the same word: the diacritics do not count
-        $word = preg_replace('/[\x{064B}-\x{0652}\x{0640}]/u', '', $text);
         $quote = $m['wa_message_id'] ?? null;
 
         // her prepared changes wait for his «نفّذ», like the button in the page
-        $action = AsfooraAction::where('asfoora_chat_id', $chat->id)->where('status', 'pending')->latest('id')->first();
-        if ($action && preg_match(self::GO, $word) && ! $staff->is_hitler) {
-            self::send($botId, $jid, 'التنفيذ للملاك بس.', $quote, 'asf_notowner_'.md5($quote ?? $jid));
-
-            return 'denied';
-        }
-        if ($action && preg_match(self::GO, $word)) {
-            $r = self::as($staff, fn () => AsfooraTools::applyAction($action, $staff->id));
-            $record = $action->kind === RecordChanges::KIND;
-            self::send($botId, $jid, '✅ اتنفّذ: '.$r['done'].($record ? ' تغيير' : ' طلب اتغيرت حالته')
-                .($r['skipped'] ? "\n".count($r['skipped']).' اتساب لأنه اتغير من ساعة المعاينة.' : '')
-                .($r['failed'] ? "\n".count($r['failed']).' ما اتعملش (خطأ)'.($record ? ': '.implode(' | ', array_slice($r['failed'], 0, 3)) : '.') : ''), $quote, 'asf_apply_'.$action->id);
-
-            return 'applied';
-        }
-        if ($action && preg_match(self::STOP, $word)) {
-            $action->update(['status' => 'cancelled']);
-            self::send($botId, $jid, 'تمام، لغيتها ومفيش حاجة اتغيرت.', $quote, 'asf_cancel_'.$action->id);
-
-            return 'cancelled';
+        if ($done = self::confirm($chat, $staff, $botId, $jid, $quote, $text)) {
+            return $done;
         }
 
         $quoted = $m['quoted'] ?? null;
@@ -158,6 +160,10 @@ class AsfooraWhatsapp
 
                     return;
                 }
+                // «نفذ يا عمي نفذ» said in a voice note is his go-ahead too
+                if (self::confirm($chat, $staff, $botId, $jid, $quote, $heard)) {
+                    return;
+                }
                 $answer = app(AsfooraAgent::class)->start($chat, mb_substr('🎙️ '.$heard.$about, 0, 2000), $meta);
                 self::answer($answer->id, $staff->id, $botId, $jid, $quote);
             });
@@ -171,6 +177,37 @@ class AsfooraWhatsapp
         app()->terminating(fn () => self::answer($answer->id, $staff->id, $botId, $jid, $quote));
 
         return 'asked';
+    }
+
+    /** «نفّذ» / «الغي» on her latest prepared change; null = the message is not that */
+    private static function confirm(AsfooraChat $chat, Staff $staff, int $botId, string $jid, ?string $quote, string $text): ?string
+    {
+        $action = AsfooraAction::where('asfoora_chat_id', $chat->id)->where('status', 'pending')->latest('id')->first();
+        if (! $action) {
+            return null;
+        }
+        if (self::isGo($text)) {
+            if (! $staff->is_hitler) {
+                self::send($botId, $jid, 'التنفيذ للملاك بس.', $quote, 'asf_notowner_'.md5($quote ?? $jid));
+
+                return 'denied';
+            }
+            $r = self::as($staff, fn () => AsfooraTools::applyAction($action, $staff->id));
+            $record = $action->kind === RecordChanges::KIND;
+            self::send($botId, $jid, '✅ اتنفّذ: '.$r['done'].($record ? ' تغيير' : ' طلب اتغيرت حالته')
+                .($r['skipped'] ? "\n".count($r['skipped']).' اتساب لأنه اتغير من ساعة المعاينة.' : '')
+                .($r['failed'] ? "\n".count($r['failed']).' ما اتعملش (خطأ)'.($record ? ': '.implode(' | ', array_slice($r['failed'], 0, 3)) : '.') : ''), $quote, 'asf_apply_'.$action->id);
+
+            return 'applied';
+        }
+        if (self::isStop($text)) {
+            $action->update(['status' => 'cancelled']);
+            self::send($botId, $jid, 'تمام، لغيتها ومفيش حاجة اتغيرت.', $quote, 'asf_cancel_'.$action->id);
+
+            return 'cancelled';
+        }
+
+        return null;
     }
 
     /** a private message to her number, in the worker's usual incoming shape (owner 2026-12-01) */

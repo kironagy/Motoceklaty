@@ -188,6 +188,45 @@ class AsfooraWhatsappTest extends TestCase
         $this->assertStringContainsString('12 طلب', $this->sent()[0][1]['message']);
     }
 
+    /** Live 2026-12-01: «نفذ يا ولد، نفذ» by voice prepared the delete four times and deleted nothing */
+    public function test_his_go_ahead_in_a_sentence_or_a_voice_note_runs_the_prepared_change(): void
+    {
+        $chat = AsfooraChat::create(['staff_id' => $this->owner->id, 'whatsapp_jid' => self::GROUP, 'whatsapp_bot_id' => $this->bot->id]);
+        $sara = Staff::create(['name' => 'سارة', 'email' => 's@x.test', 'password' => 'secret']);
+        $this->actingAs($this->owner, 'filament');
+        \App\Domain\Asfoora\AsfooraTools::$chatId = $chat->id;
+        $prep = fn () => \App\Domain\Asfoora\AsfooraTools::call('record_change', ['operations' => [['model' => 'staff', 'action' => 'delete', 'id' => $sara->id]]]);
+        $first = $prep()['_action'];
+        $second = $prep()['_action'];
+        $this->assertSame('cancelled', AsfooraAction::find($first)->status); // the newest replaces the one before
+        auth('filament')->logout();
+
+        $ear = \Mockery::mock(\App\Domain\Conversations\VoiceTranscriber::class);
+        $ear->shouldReceive('transcribe')->andReturn(\App\Domain\Conversations\TranscriptionResult::completed('نفذ يا عمي، نفذ.'));
+        $this->app->instance(\App\Domain\Conversations\VoiceTranscriber::class, $ear);
+        $this->mention(['text' => null, 'quoted' => ['text' => 'جهزت المسح', 'from_me' => true],
+            'media' => [['media_type' => 'audio', 'mime' => 'audio/ogg', 'base64' => base64_encode('ogg')]]])->assertJson(['result' => 'asked']);
+        $this->app->terminate();
+
+        $this->assertSame('applied', AsfooraAction::find($second)->status);
+        $this->assertNull(Staff::find($sara->id));
+        $this->assertStringContainsString('اتنفّذ: 1', collect($this->sent())->last()[1]['message']);
+        $this->assertSame(0, $chat->messages()->count()); // no new question for her
+    }
+
+    public function test_go_and_stop_words(): void
+    {
+        $w = \App\Domain\Asfoora\AsfooraWhatsapp::class;
+        foreach (['نفذ', 'نفّذ', 'نفذ يا ولد، نفذ.', '🎙️ نفذ يا عمي، نفذ.', 'دوس بقى وامسح اليوزرات', 'تمام نفذها'] as $t) {
+            $this->assertTrue($w::isGo($t), $t);
+        }
+        foreach (['امسح يوزر حسام تي ورودينا من على السيستم', 'لا متنفذش', 'عايز اعرف لو نفذت المسح امبارح ولا لا وليه حصل كده يعني'] as $t) {
+            $this->assertFalse($w::isGo($t), $t);
+        }
+        $this->assertTrue($w::isStop('لا متنفذش'));
+        $this->assertTrue($w::isStop('الغيها'));
+    }
+
     public function test_a_customer_bot_in_a_group_does_nothing(): void
     {
         $this->bot->update(['mode' => 'live']);
