@@ -74,10 +74,10 @@ class AsfooraTools
             ],
             [
                 'name' => 'requests_with_history',
-                'description' => 'Requests with the story of who held them: who uploaded it, every employee it moved between, who it was taken from (the last real employee before a parking account such as «متوقف»/«مرفوض»), who has it now, whether it is still with its employee, Aman\'s own words (aman_reason) and the employee\'s note (staff_note). Use it for stuck / rejected / approved request reports and for "who uploaded / who took it" questions. Same filters as list_requests, or ids.',
+                'description' => 'Requests with the story of who held them: who uploaded it, every employee it moved between, who it was taken from (the last real employee before a parking account such as «متوقف»/«مرفوض»), who has it now, whether it is still with its employee, Aman\'s own words (aman_reason), the employee\'s note (staff_note), and how many times its data was edited (edits; edited_by = who and how often - an edit by an earlier holder is not the current one\'s; last_edit = who and when; summary.edited / summary.edited_by count over all matching). Use it for stuck / rejected / approved request reports and for "who uploaded / who took it" questions. Same filters as list_requests, or ids.',
                 'parameters' => ['type' => 'object', 'properties' => $filters + [
                     'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Only these request numbers.'],
-                    'limit' => ['type' => 'integer', 'description' => 'At most 200, default 50. total_matching tells how many there are - the Excel export always has all of them.'],
+                    'limit' => ['type' => 'integer', 'description' => 'At most 100. Up to 100 matching come all at once; more: summary counts cover all of them and the Excel export has every one.'],
                 ]],
             ],
             [
@@ -452,8 +452,17 @@ class AsfooraTools
             ->whereIn('subject_id', $requests->pluck('id'))->where('properties', 'like', '%staff_id%')
             ->orderBy('id')->get(['subject_id', 'event', 'properties'])->groupBy('subject_id');
         $names = DB::table('staff')->pluck('name', 'id');
+        // Live 2026-12-01: «فيه طلب من الـ60 اللي مع محمود اتعدل؟» - she had only who held each request,
+        // guessed from one note and needed a second ask. Every edit of its data (not a move, a status or
+        // its creation) is counted on the row, with who made the last one and when.
+        $plain = ['staff_id', 'status', 'status_updated_at', 'status_updated_by', 'updated_at'];
+        $edits = DB::table('activity_log')->where('subject_type', 'like', '%InstallmentRequest')
+            ->whereIn('subject_id', $requests->pluck('id'))->where('event', 'updated')
+            ->orderBy('created_at')->orderBy('id')->get(['subject_id', 'causer_id', 'properties', 'created_at'])
+            ->filter(fn ($l) => array_diff(array_keys((json_decode((string) $l->properties, true) ?: [])['attributes'] ?? []), $plain) !== [])
+            ->groupBy('subject_id');
 
-        $rows = $requests->map(function ($r) use ($moves, $names, $parking, $cap) {
+        $rows = $requests->map(function ($r) use ($moves, $names, $parking, $cap, $edits) {
             $chain = [];
             foreach ($moves[$r->id] ?? [] as $move) {
                 $p = json_decode((string) $move->properties, true) ?: [];
@@ -502,6 +511,13 @@ class AsfooraTools
                 'owners' => implode(' ← ', array_map(fn ($id) => $names[$id] ?? "#{$id}", $collapsed)),
                 'status' => DeliveryResource::STATUS_LABELS[$r->status] ?? $r->status,
                 'still_with_employee' => ! $parked,
+                'edits' => count($edits[$r->id] ?? []),
+                // «Mahmoud×2، العميل×1» - an edit by whoever held it before is not his
+                'edited_by' => collect($edits[$r->id] ?? [])->countBy(fn ($l) => $l->causer_id ? ($names[$l->causer_id] ?? '#'.$l->causer_id) : 'العميل')
+                    ->sortDesc()->map(fn ($n, $who) => $who.'×'.$n)->implode('، ') ?: null,
+                'last_edit' => ($last = collect($edits[$r->id] ?? [])->last())
+                    ? ($last->causer_id ? ($names[$last->causer_id] ?? '#'.$last->causer_id) : 'العميل').' '.Carbon::parse($last->created_at)->format('Y-m-d h:i A')
+                    : null,
             ];
         })->all();
 
@@ -1008,7 +1024,8 @@ class AsfooraTools
         $all = self::history(['offset' => 0] + $args, self::EXPORT_ROWS)['requests'];
         $offset = max(0, (int) ($args['offset'] ?? 0));
         // one page is for examples - the counts and the file cover the rest
-        $limit = max(1, min(50, (int) ($args['limit'] ?? self::LIST_DEFAULT)));
+        // Live 2026-12-01: 60 requests came back 50 and she could not say «none of them»: up to 100 are all shown
+        $limit = max(1, min(100, (int) ($args['limit'] ?? (count($all) <= 100 ? 100 : self::LIST_DEFAULT))));
         $cut = fn ($t) => $t !== null && mb_strlen((string) $t) > 220 ? mb_substr((string) $t, 0, 220).'…' : $t;
         $page = array_map(fn ($r) => ['aman_reason' => $cut($r['aman_reason']), 'staff_note' => $cut($r['staff_note'])] + $r, array_slice($all, $offset, $limit));
         $top = fn (string $key, int $n) => collect($all)->map(fn ($r) => $r[$key] ? mb_substr(preg_replace('/\s+/u', ' ', (string) $r[$key]), 0, 70) : '(فاضي)')
@@ -1021,6 +1038,9 @@ class AsfooraTools
                 'by_current_staff' => collect($all)->countBy('current_staff')->sortDesc()->all(),
                 'by_taken_from' => collect($all)->whereNotNull('taken_from')->countBy('taken_from')->sortDesc()->all(),
                 'still_with_their_employee' => collect($all)->where('still_with_employee', true)->count(),
+                'edited' => collect($all)->where('edits', '>', 0)->count(),
+                // requests each one edited (one request edited by two counts for both)
+                'edited_by' => collect($all)->flatMap(fn ($r) => $r['edited_by'] ? array_map(fn ($p) => preg_replace('/×\d+$/u', '', $p), explode('، ', $r['edited_by'])) : [])->countBy()->sortDesc()->all(),
                 'by_uploaded_by' => collect($all)->countBy('uploaded_by')->sortDesc()->take(15)->all(),
                 'top_aman_reasons' => $top('aman_reason', 8),
                 'top_staff_notes' => $top('staff_note', 5),

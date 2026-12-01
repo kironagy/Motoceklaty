@@ -158,6 +158,35 @@ class AsfooraTest extends TestCase
         $this->assertSame('Manga', $rows[$kept]['current_staff']);
     }
 
+    /** Live 2026-12-01: «فيه طلب من الـ60 اللي مع محمود اتعدل؟» - 50 came back and she guessed from one note */
+    public function test_the_history_counts_each_requests_edits_and_shows_all_of_a_small_list(): void
+    {
+        $mahmoud = $this->staff(['name' => 'Mahmoud']);
+        $this->requests(60, 'paused', $mahmoud->id);
+        [$edited, $moved] = DB::table('installment_requests')->orderBy('id')->limit(2)->pluck('id')->all();
+        $log = fn ($id, $props, $at) => DB::table('activity_log')->insert(['log_name' => 'default', 'description' => 'updated', 'subject_type' => 'App\\Models\\InstallmentRequest',
+            'subject_id' => $id, 'event' => 'updated', 'causer_id' => $mahmoud->id, 'properties' => json_encode($props), 'created_at' => $at, 'updated_at' => $at]);
+        $log($edited, ['attributes' => ['applicant_phone' => '011'], 'old' => ['applicant_phone' => '010']], '2026-11-30 10:00:00');
+        $log($edited, ['attributes' => ['notes' => 'تم التعديل', 'updated_at' => 'x'], 'old' => ['notes' => null]], '2026-11-30 17:56:00');
+        DB::table('activity_log')->insert(['log_name' => 'default', 'description' => 'العميل عدّل', 'subject_type' => 'App\\Models\\InstallmentRequest', 'subject_id' => $edited, 'event' => 'updated',
+            'properties' => json_encode(['attributes' => ['applicant_job' => 'سواق']]), 'created_at' => '2026-11-29 10:00:00', 'updated_at' => '2026-11-29 10:00:00']);
+        // a move or a status change is not an edit
+        $log($moved, ['attributes' => ['staff_id' => $mahmoud->id, 'updated_at' => 'x'], 'old' => ['staff_id' => 1]], '2026-11-30 17:22:00');
+        $log($moved, ['attributes' => ['status' => 'paused', 'status_updated_at' => 'x'], 'old' => ['status' => 'new_request']], '2026-11-30 17:23:00');
+
+        $out = \App\Domain\Asfoora\AsfooraTools::call('requests_with_history', ['staff' => (string) $mahmoud->id, 'statuses' => ['paused'], 'limit' => 200]);
+
+        $this->assertSame(60, $out['shown']);
+        $this->assertSame(1, $out['summary']['edited']);
+        $this->assertEquals(['Mahmoud' => 1, 'العميل' => 1], $out['summary']['edited_by']);
+        $rows = collect($out['requests'])->keyBy('id');
+        $this->assertSame(3, $rows[$edited]['edits']);
+        $this->assertSame('Mahmoud×2، العميل×1', $rows[$edited]['edited_by']);
+        $this->assertSame('Mahmoud 2026-11-30 05:56 PM', $rows[$edited]['last_edit']);
+        $this->assertSame(0, $rows[$moved]['edits']);
+        $this->assertNull($rows[$moved]['last_edit']);
+    }
+
     public function test_it_sorts_requests_into_files_of_their_own_with_notes_and_colours(): void
     {
         $owner = $this->staff(['is_hitler' => true]);
