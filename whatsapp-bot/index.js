@@ -299,6 +299,7 @@ const sendLimiters = {};
 /** botId -> reconnects in a row since the last open connection. */
 const reconnectAttempts = {};
 const reconnectTimers = {};
+const lastSocket = {};
 
 async function fetchLatestActiveBotId() {
     try {
@@ -1122,6 +1123,11 @@ async function startSession(botId) {
 
     if (proxy) console.log(`🌐 bot ${botId} connects through ${proxy.label}`);
 
+    // never two sockets on one number: whatever the last one was, it is closed before the next opens
+    if (lastSocket[botId]) {
+        try { lastSocket[botId].end(undefined); } catch (_) {}
+    }
+
     const sock = makeWASocket({
         version,
         auth: state,
@@ -1170,6 +1176,7 @@ async function startSession(botId) {
     };
 
     sessions[botId] = sock;
+    lastSocket[botId] = sock;
 
     sock.ev.on('creds.update', saveCreds);
 
@@ -1205,6 +1212,15 @@ async function startSession(botId) {
         }
 
         if (connection === 'close') {
+            // Server 2026-12-02: a socket that was already replaced (proxy change, a start that raced a
+            // reconnect) must not touch the live one. Its late close used to delete the new socket from
+            // sessions[] and schedule another start - two sockets on one number, and WhatsApp logs the
+            // number out with «Stream Errored (conflict)» (bot 96 five times in a week).
+            if (sessions[botId] && sessions[botId] !== sock) {
+                console.warn(`bot ${botId}: an old connection closed (${lastDisconnect?.error?.message || 'closed'}) - the live one stays`);
+                return;
+            }
+
             starting[botId] = false;
 
             const statusCode = lastDisconnect?.error?.output?.statusCode;
