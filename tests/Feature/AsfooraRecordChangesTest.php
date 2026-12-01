@@ -1,0 +1,128 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domain\Asfoora\AsfooraTools;
+use App\Models\AsfooraAction;
+use App\Models\AsfooraChat;
+use App\Models\EmployeeAdvanceRequest;
+use App\Models\Staff;
+use App\Models\TreasuryExpense;
+use App\Models\TreasuryExpenseItem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/** Owner 2026-12-01: «عايز اقدر اتحكم ف اي حاجه ف السيستم من خلال عصفوره» - prepared, applied on «نفّذ». */
+class AsfooraRecordChangesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Staff $owner;
+
+    private Staff $mahmoud;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['app.env' => 'local']);
+        $this->owner = Staff::create(['name' => 'El Hawi', 'email' => 'h@x.test', 'password' => 'secret', 'is_admin' => true, 'is_super_admin' => true, 'is_hitler' => true]);
+        $this->mahmoud = Staff::create(['name' => 'Mahmoud', 'email' => 'm@x.test', 'password' => 'secret', 'monthly_salary' => 6000]);
+        $this->actingAs($this->owner, 'filament');
+        AsfooraTools::$chatId = AsfooraChat::create(['staff_id' => $this->owner->id])->id;
+    }
+
+    private function prepare(array $ops): array
+    {
+        return AsfooraTools::call('record_change', ['operations' => $ops]);
+    }
+
+    public function test_an_approval_waits_for_his_word_and_records_who_decided(): void
+    {
+        $advance = EmployeeAdvanceRequest::create(['staff_id' => $this->mahmoud->id, 'amount' => 500, 'request_date' => '2026-12-01', 'reason' => 'ظروف']);
+
+        $r = $this->prepare([['model' => 'advance', 'action' => 'update', 'id' => $advance->id, 'fields' => ['status' => 'approved', 'amount' => 700]]]);
+
+        $this->assertSame('pending', $advance->fresh()->status);
+        $this->assertStringContainsString('pending ← approved', $r['preview'][0]);
+        $action = AsfooraAction::findOrFail($r['_action']);
+
+        $result = AsfooraTools::applyAction($action, $this->owner->id);
+
+        $this->assertSame(1, $result['done']);
+        $advance->refresh();
+        $this->assertSame(['approved', 700.0, $this->owner->id], [$advance->status, (float) $advance->amount, (int) $advance->reviewed_by]);
+        $this->assertSame('applied', $action->fresh()->status);
+    }
+
+    public function test_protected_fields_and_other_tools_jobs_are_refused(): void
+    {
+        $brand = DB::table('brands')->insertGetId(['name' => 'بجاج', 'image' => 'x.png', 'created_at' => now(), 'updated_at' => now()]);
+        $machine = DB::table('machines')->insertGetId(['name' => 'بوكسر', 'brand_id' => $brand, 'created_at' => now(), 'updated_at' => now()]);
+        $id = DB::table('installment_requests')->insertGetId(['applicant_name' => 'عميل', 'applicant_phone' => '01000000001', 'installment_type' => 'امان', 'machine_id' => $machine,
+            'months' => 24, 'status' => 'new', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->assertStringContainsString('change_status', $this->prepare([['model' => 'request', 'action' => 'update', 'id' => $id, 'fields' => ['status' => 'paused']]])['error']);
+        $this->assertStringContainsString('password', $this->prepare([['model' => 'staff', 'action' => 'update', 'id' => $this->mahmoud->id, 'fields' => ['password' => 'x']]])['error']);
+        $this->assertArrayHasKey('error', $this->prepare([['model' => 'staff', 'action' => 'update', 'id' => $this->mahmoud->id, 'fields' => ['is_hitler' => 1]]]));
+        $this->assertArrayHasKey('error', $this->prepare([['model' => 'staff', 'action' => 'delete', 'id' => $this->mahmoud->id]]));
+        $this->assertArrayHasKey('error', $this->prepare([['model' => 'payments', 'action' => 'create', 'fields' => ['x' => 1]]]));
+        $this->assertSame(0, AsfooraAction::count());
+
+        // a plain field of a request is fine
+        $r = $this->prepare([['model' => 'request', 'action' => 'update', 'id' => $id, 'fields' => ['applicant_phone' => '01000000009']]]);
+        AsfooraTools::applyAction(AsfooraAction::findOrFail($r['_action']), $this->owner->id);
+        $this->assertSame('01000000009', DB::table('installment_requests')->where('id', $id)->value('applicant_phone'));
+    }
+
+    public function test_an_expense_and_its_items_go_together(): void
+    {
+        $warehouse = DB::table('warehouses')->insertGetId(['name' => 'العمرانية', 'created_at' => now(), 'updated_at' => now()]);
+
+        $r = $this->prepare([
+            ['model' => 'expense', 'action' => 'create', 'fields' => ['staff_id' => $this->owner->id, 'warehouse_id' => $warehouse, 'total_amount' => 150, 'expense_date' => '2026-12-01']],
+            ['model' => 'expense_item', 'action' => 'create', 'fields' => ['treasury_expense_id' => '@0', 'expense_item' => 'شاي', 'amount' => 50]],
+            ['model' => 'expense_item', 'action' => 'create', 'fields' => ['treasury_expense_id' => '@0', 'expense_item' => 'مواصلات', 'amount' => 100]],
+        ]);
+        $this->assertSame(0, TreasuryExpense::count());
+
+        AsfooraTools::applyAction(AsfooraAction::findOrFail($r['_action']), $this->owner->id);
+
+        $expense = TreasuryExpense::sole();
+        $this->assertSame([$expense->id, $expense->id], TreasuryExpenseItem::pluck('treasury_expense_id')->map(fn ($v) => (int) $v)->all());
+    }
+
+    public function test_a_record_changed_since_the_preview_is_left_alone(): void
+    {
+        $advance = EmployeeAdvanceRequest::create(['staff_id' => $this->mahmoud->id, 'amount' => 500, 'request_date' => '2026-12-01', 'reason' => 'x']);
+        $r = $this->prepare([['model' => 'advance', 'action' => 'update', 'id' => $advance->id, 'fields' => ['amount' => 700]]]);
+        $advance->update(['amount' => 600]); // someone edited it meanwhile
+
+        $result = AsfooraTools::applyAction(AsfooraAction::findOrFail($r['_action']), $this->owner->id);
+
+        $this->assertSame([0, ['advance #'.$advance->id]], [$result['done'], $result['skipped']]);
+        $this->assertSame(600.0, (float) $advance->fresh()->amount);
+    }
+
+    public function test_a_watch_cannot_prepare_and_a_missing_piece_cannot_move(): void
+    {
+        $this->assertArrayHasKey('error', AsfooraTools::call('move_machine', ['inventory_item_id' => 999, 'to_warehouse_id' => 1]));
+        auth('filament')->logout();
+        $this->assertArrayHasKey('error', $this->prepare([['model' => 'bonus', 'action' => 'create', 'fields' => ['staff_id' => $this->mahmoud->id, 'amount' => 100]]]));
+    }
+
+    public function test_the_page_shows_the_prepared_change_with_its_button(): void
+    {
+        $advance = EmployeeAdvanceRequest::create(['staff_id' => $this->mahmoud->id, 'amount' => 500, 'request_date' => '2026-12-01', 'reason' => 'x']);
+        $r = $this->prepare([['model' => 'advance', 'action' => 'update', 'id' => $advance->id, 'fields' => ['status' => 'approved']]]);
+        $chat = AsfooraChat::findOrFail(AsfooraTools::$chatId);
+        $chat->messages()->create(['role' => 'user', 'content' => 'وافق على سلفة محمود']);
+        $chat->messages()->create(['role' => 'assistant', 'content' => 'جهزت الموافقة', 'meta' => ['action_id' => $r['_action']]]);
+
+        \Livewire\Livewire::test(\App\Filament\Pages\Asfoora::class)->call('openChat', $chat->id)
+            ->assertSee('تغيير في السيستم')->assertSee('تعديل طلب سلفة #'.$advance->id)
+            ->call('applyAction', $r['_action']);
+
+        $this->assertSame('approved', $advance->fresh()->status);
+    }
+}

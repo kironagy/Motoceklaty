@@ -169,6 +169,28 @@ class AsfooraTools
                 ]],
             ],
             [
+                'name' => 'record_change',
+                'description' => 'PREPARES adding, editing or deleting records anywhere in the system («عدّل رقم العميل في طلب 6919»، «وافق على سلفة فلان»، «سجّل حضور فلان 9 الصبح»، «ضيف مكافأة»، «غيّر سعر المكنة»، «امسح الجواب»، «ضيف مهمة لفلان»، «عدّل التارجت»). Nothing changes until he confirms with «نفّذ» - tell him the preview. Models: '.RecordChanges::describe().'. A wrong field name returns the allowed ones. Look up ids and current values first (run_sql). Several operations can go together (an expense, then its items with treasury_expense_id "@0" = the id op 0 creates). A request\'s status: change_status; its employee: transfer_requests; a deduction alone: add_deduction / cancel_deduction; a machine to another showroom: move_machine.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'operations' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                        'model' => ['type' => 'string', 'enum' => array_keys(RecordChanges::MODELS)],
+                        'action' => ['type' => 'string', 'enum' => ['create', 'update', 'delete']],
+                        'id' => ['type' => 'integer'],
+                        'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'The same change on several records.'],
+                        'fields' => ['type' => 'object', 'description' => 'column => new value (column names as in the database; dates YYYY-MM-DD, times YYYY-MM-DD HH:MM).'],
+                    ], 'required' => ['model', 'action']]],
+                ], 'required' => ['operations']],
+            ],
+            [
+                'name' => 'move_machine',
+                'description' => 'MOVES an unsold machine (piece) to another showroom now, recorded like the inventory page\'s transfer («انقل المكنة شاسيه 5172390 لمعرض العمرانية»). Find the piece id (inventory_items) and the showroom id (warehouses) first.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'inventory_item_id' => ['type' => 'integer'],
+                    'to_warehouse_id' => ['type' => 'integer'],
+                    'note' => ['type' => 'string'],
+                ], 'required' => ['inventory_item_id', 'to_warehouse_id']],
+            ],
+            [
                 'name' => 'watch_start',
                 'description' => 'Starts a background watch in this chat (each call = one more report on his phone; to change a running one pass its id in replaces) that keeps sending him news with a push to his phone until he stops it: new requests every hour ("ابعتلي الطلبات الجديدة كل ساعة") - it also says when there is nothing new - or any question repeated on a schedule.',
                 'parameters' => ['type' => 'object', 'properties' => [
@@ -295,6 +317,8 @@ class AsfooraTools
                 'transfer_requests' => self::transfer($args),
                 'add_deduction' => self::deduction($args),
                 'cancel_deduction' => self::cancelDeduction($args),
+                'record_change' => self::recordChange($args),
+                'move_machine' => self::moveMachine($args),
                 // her own notebook - the only thing she writes, and never the system's data
                 'whatsapp_alerts' => self::whatsappAlerts($args),
                 'whatsapp_send' => self::whatsappSend($args),
@@ -828,6 +852,40 @@ class AsfooraTools
         }
 
         return ['deduction_id' => $d->id, 'employee' => $staff->name, 'days' => (float) $d->days, 'amount' => (float) $d->fresh()->amount, 'date' => $d->deduction_date->toDateString(), 'reason' => $d->reason];
+    }
+
+    /** Owner 2026-12-01: «اتحكم ف اي حاجه ف السيستم» - prepared, applied on his «نفّذ» */
+    private static function recordChange(array $args): array
+    {
+        self::actor();
+        if (! self::$chatId) {
+            throw new \InvalidArgumentException('No chat.');
+        }
+
+        return RecordChanges::prepare(array_values((array) ($args['operations'] ?? [])), self::$chatId);
+    }
+
+    private static function moveMachine(array $args): array
+    {
+        self::actor();
+        $item = \App\Models\InventoryItem::with('inventory.product')->find((int) ($args['inventory_item_id'] ?? 0));
+        $machineId = $item?->inventory?->product?->machine_id;
+        if (! $item || ! $machineId) {
+            throw new \InvalidArgumentException('No such piece in the inventory.');
+        }
+        $t = app(\App\Domain\Inventory\InventoryStock::class)->transfer(['machine_id' => (int) $machineId, 'inventory_item_id' => $item->id,
+            'to_warehouse_id' => (int) ($args['to_warehouse_id'] ?? 0), 'note' => mb_substr((string) ($args['note'] ?? ''), 0, 1000) ?: null]);
+        $names = DB::table('warehouses')->pluck('name', 'id');
+
+        return ['moved' => true, 'piece' => $item->id, 'chassis' => $item->chassis_number, 'from' => $names[$t->from_warehouse_id] ?? null, 'to' => $names[$t->to_warehouse_id] ?? null];
+    }
+
+    /** «نفّذ» on any prepared action: a record change, or the Aman sheet's statuses */
+    public static function applyAction(\App\Models\AsfooraAction $action, int $staffId): array
+    {
+        return $action->kind === RecordChanges::KIND
+            ? RecordChanges::apply($action, $staffId)
+            : \App\Models\InstallmentRequest::viaAsfoora(fn () => AmanSheetSync::apply($action, $staffId));
     }
 
     /** Owner 2026-12-01: «الغي الخصم» - she could add one but not take it back */

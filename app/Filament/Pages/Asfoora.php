@@ -128,9 +128,9 @@ class Asfoora extends Page
             return;
         }
         @set_time_limit(300);
-        $r = \App\Models\InstallmentRequest::viaAsfoora(fn () => \App\Domain\Asfoora\AmanSheetSync::apply($action, (int) auth()->id()));
-        Notification::make()->title('اتنفّذ: '.$r['done'].' طلب اتغيرت حالته')
-            ->body(($r['skipped'] ? count($r['skipped']).' طلب اتساب لأن حالته اتغيرت من ساعة المعاينة. ' : '').($r['failed'] ? count($r['failed']).' طلب ما اتعدلش (خطأ).' : ''))
+        $r = \App\Domain\Asfoora\AsfooraTools::applyAction($action, (int) auth()->id());
+        Notification::make()->title('اتنفّذ: '.$r['done'].($action->kind === \App\Domain\Asfoora\RecordChanges::KIND ? ' تغيير' : ' طلب اتغيرت حالته'))
+            ->body(($r['skipped'] ? count($r['skipped']).' اتساب لأنه اتغير من ساعة المعاينة. ' : '').($r['failed'] ? count($r['failed']).' طلب ما اتعدلش (خطأ).' : ''))
             ->success()->send();
     }
 

@@ -100,6 +100,7 @@
         .mg-asf-attached { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 0 8px 6px; padding: 5px 12px; border-radius: 999px; font-size: 12.5px;
             background: rgba(56, 189, 248, .12); border: 1px solid rgba(56, 189, 248, .35); }
         .mg-asf-attached button { color: var(--mute); }
+        .mg-asf-act-list { margin: 6px 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.7; }
         .mg-asf-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
         .mg-asf-thumbs img, .mg-asf-chip img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; display: block; }
         .mg-asf-pdf { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; font-size: 12px; font-weight: 700; background: rgba(239, 68, 68, .15); color: #ef4444; }
@@ -321,7 +322,35 @@
                                         <span>🔎 {{ count($m->meta['tools']) }} {{ count($m->meta['tools']) === 1 ? 'بحث' : 'عمليات بحث' }} في السيستم</span>
                                     @endif
                                 </div>
-                                @if (($m->meta['action_id'] ?? null) && ($act = $actions[$m->meta['action_id']] ?? null))
+                                @if (($m->meta['action_id'] ?? null) && ($act = $actions[$m->meta['action_id']] ?? null) && $act->kind === \App\Domain\Asfoora\RecordChanges::KIND)
+                                    {{-- owner 2026-12-01: any change in the system, applied on «نفّذ» --}}
+                                    @php $items = collect($act->payload['items'] ?? []); @endphp
+                                    <div class="mg-asf-act {{ $act->status }}">
+                                        <div class="mg-asf-act-head">
+                                            <strong>⚡ تغيير في السيستم</strong>
+                                            <span>{{ $items->count() }} تغيير</span>
+                                        </div>
+                                        <ul class="mg-asf-act-list">
+                                            @foreach ($items->take(12) as $it)
+                                                <li>{{ \App\Domain\Asfoora\RecordChanges::line($it) }}</li>
+                                            @endforeach
+                                            @if ($items->count() > 12)<li>و{{ $items->count() - 12 }} كمان…</li>@endif
+                                        </ul>
+                                        @if ($act->status === 'pending')
+                                            <p>مفيش حاجة اتغيرت لسه. هيتعمل باسمك زي ما تكون عملته بإيدك.</p>
+                                            <div class="mg-asf-act-btns">
+                                                <button type="button" class="mg-asf-btn go" wire:click="applyAction({{ $act->id }})" wire:loading.attr="disabled" wire:target="applyAction"
+                                                    wire:confirm="هيتنفذ {{ $items->count() }} تغيير. متأكد؟">✓ نفّذ</button>
+                                                <button type="button" class="mg-asf-btn" wire:click="cancelAction({{ $act->id }})">مش دلوقتي</button>
+                                                <span wire:loading wire:target="applyAction">بنفّذ…</span>
+                                            </div>
+                                        @elseif ($act->status === 'applied')
+                                            <p>✓ اتنفّذ {{ $act->applied_at?->locale('ar')->diffForHumans() }}: {{ $act->result['done'] ?? 0 }} تغيير{{ ! empty($act->result['skipped']) ? '، و'.count($act->result['skipped']).' اتسابوا لأنهم اتغيروا قبل التنفيذ' : '' }}{{ ! empty($act->result['failed']) ? '، و'.count($act->result['failed']).' فشلوا: '.implode(' | ', array_slice($act->result['failed'], 0, 3)) : '' }}.</p>
+                                        @elseif ($act->status === 'cancelled')
+                                            <p>اتلغى - مفيش حاجة اتغيرت.</p>
+                                        @endif
+                                    </div>
+                                @elseif (($m->meta['action_id'] ?? null) && ($act = $actions[$m->meta['action_id']] ?? null))
                                     @php
                                         $changes = collect($act->payload['changes'] ?? []);
                                         $notified = $changes->filter(fn ($c) => in_array($c['to_code'], \App\Observers\InstallmentRequestObserver::NOTIFIABLE_STATUSES, true))->count();

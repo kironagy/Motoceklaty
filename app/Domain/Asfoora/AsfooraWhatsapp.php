@@ -98,10 +98,11 @@ class AsfooraWhatsapp
             return 'denied';
         }
         if ($action && preg_match(self::GO, $word)) {
-            $r = self::as($staff, fn () => \App\Models\InstallmentRequest::viaAsfoora(fn () => AmanSheetSync::apply($action, $staff->id)));
-            self::send($botId, $jid, '✅ اتنفّذ: '.$r['done'].' طلب اتغيرت حالته'
-                .($r['skipped'] ? "\n".count($r['skipped']).' طلب اتساب لأن حالته اتغيرت من ساعة المعاينة.' : '')
-                .($r['failed'] ? "\n".count($r['failed']).' طلب ما اتعدلش (خطأ).' : ''), $quote, 'asf_apply_'.$action->id);
+            $r = self::as($staff, fn () => AsfooraTools::applyAction($action, $staff->id));
+            $record = $action->kind === RecordChanges::KIND;
+            self::send($botId, $jid, '✅ اتنفّذ: '.$r['done'].($record ? ' تغيير' : ' طلب اتغيرت حالته')
+                .($r['skipped'] ? "\n".count($r['skipped']).' اتساب لأنه اتغير من ساعة المعاينة.' : '')
+                .($r['failed'] ? "\n".count($r['failed']).' ما اتعملش (خطأ)'.($record ? ': '.implode(' | ', array_slice($r['failed'], 0, 3)) : '.') : ''), $quote, 'asf_apply_'.$action->id);
 
             return 'applied';
         }
