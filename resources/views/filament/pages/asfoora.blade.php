@@ -285,7 +285,7 @@
                 @foreach ($messages as $m)
                     @if ($m->role === 'user')
                         <div class="mg-asf-msg me" wire:key="m-{{ $m->id }}">
-                            <div class="mg-asf-bubble">{{ $m->content }}@if (isset($m->meta['file']))<span class="mg-asf-file">📎 {{ $m->meta['file']['name'] }}</span>@endif@if (! empty($m->meta['images']))<span class="mg-asf-thumbs">@foreach ($m->meta['images'] as $img)<a href="{{ $img['url'] }}" target="_blank" rel="noopener">@if ($img['pdf'] ?? false)<span class="mg-asf-pdf">PDF</span>@else<img src="{{ $img['url'] }}" alt="{{ $img['name'] }}" loading="lazy">@endif</a>@endforeach</span>@endif</div>
+                            <div class="mg-asf-bubble">{{ $m->content }}@if (isset($m->meta['file']))<span class="mg-asf-file">📎 {{ $m->meta['file']['name'] }}</span>@endif @if (! empty($m->meta['images']))<span class="mg-asf-thumbs">@foreach ($m->meta['images'] as $img)<a href="{{ $img['url'] }}" target="_blank" rel="noopener">@if ($img['pdf'] ?? false)<span class="mg-asf-pdf">PDF</span>@else<img src="{{ $img['url'] }}" alt="{{ $img['name'] }}" loading="lazy">@endif</a>@endforeach</span>@endif</div>
                         </div>
                     @elseif ($m->meta['pending'] ?? false)
                         <div class="mg-asf-msg ai" wire:key="m-{{ $m->id }}-pending">

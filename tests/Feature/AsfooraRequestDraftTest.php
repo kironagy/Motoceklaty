@@ -123,4 +123,19 @@ class AsfooraRequestDraftTest extends TestCase
         $u = AsfooraTools::call('request_draft_update', ['staff' => 'Mahmoud']);
         $this->assertSame('Mahmoud', $u['state']['summary']['هيترفع على اسم']);
     }
+
+    /** 2026-12-01: «@endif@if» glued together broke the page for any chat with a file message. */
+    public function test_the_page_shows_a_message_with_a_sheet_and_photos(): void
+    {
+        $owner = Staff::create(['name' => 'El Hawi', 'email' => 'h@x.test', 'password' => 'secret', 'is_admin' => true, 'is_super_admin' => true, 'is_hitler' => true]);
+        $chat = \App\Models\AsfooraChat::create(['staff_id' => $owner->id]);
+        \App\Models\AsfooraMessage::create(['asfoora_chat_id' => $chat->id, 'role' => 'user', 'content' => 'دي صور الطلب', 'meta' => [
+            'file' => ['name' => 'sheet.xlsx'],
+            'images' => [['url' => '/storage/a.jpg', 'name' => 'a.jpg', 'pdf' => false], ['url' => '/storage/b.pdf', 'name' => 'b.pdf', 'pdf' => true]],
+        ]]);
+        $this->actingAs($owner, 'filament');
+
+        \Livewire\Livewire::test(\App\Filament\Pages\Asfoora::class)->call('openChat', $chat->id)
+            ->assertSee('sheet.xlsx')->assertSee('/storage/a.jpg')->assertSee('PDF');
+    }
 }
