@@ -67,7 +67,43 @@ async function senderPhone(sock, msg) {
         pn = bareJid(await sock.signalRepository.lidMapping.getPNForLID(lid).catch(() => null));
     }
 
+    // remembered, so a private message from the same person (a bare lid) is known later
+    if (pn && lid && sock?.signalRepository?.lidMapping?.storeLIDPNMappings) {
+        sock.signalRepository.lidMapping.storeLIDPNMappings([{ lid, pn }]).catch?.(() => {});
+    }
+
     return pn ? pn.split('@')[0] : null;
 }
 
-module.exports = { mentionFor, senderPhone, bareJid, selfIds };
+/** lid → phone jid from the members of the groups this number is in (refreshed at most once a minute on a miss) */
+const groupLidCache = {};
+
+async function pnFromGroups(sock, botId, lid) {
+    const key = bareJid(lid);
+    let cache = groupLidCache[botId];
+    const age = cache ? Date.now() - cache.at : Infinity;
+
+    // a number in no group is asked again only every 10 minutes
+    if (!cache || age > 10 * 60 * 1000 || (!cache.map.has(key) && cache.map.size && age > 60 * 1000)) {
+        const groups = await sock.groupFetchAllParticipating().catch(() => ({}));
+        const map = new Map();
+
+        for (const group of Object.values(groups || {})) {
+            for (const p of group.participants || []) {
+                const l = [p.lid, p.id].map(bareJid).find(j => j && j.endsWith('@lid'));
+                const pn = [p.phoneNumber, p.id].map(bareJid).find(j => j && j.endsWith('@s.whatsapp.net'));
+
+                if (l && pn) map.set(l, pn);
+            }
+        }
+        cache = groupLidCache[botId] = { at: Date.now(), map };
+
+        if (map.size) {
+            sock.signalRepository?.lidMapping?.storeLIDPNMappings?.([...map].map(([l, pn]) => ({ lid: l, pn })))?.catch?.(() => {});
+        }
+    }
+
+    return cache.map.get(key) || null;
+}
+
+module.exports = { mentionFor, senderPhone, bareJid, selfIds, pnFromGroups, groupLidCache };

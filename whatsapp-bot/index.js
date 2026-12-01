@@ -503,11 +503,25 @@ async function resolveCustomerJid(sock, originalFrom, msg) {
 
             if (pn) return pn;
         }
+
+        // Owner 2026-12-01: El Hawi wrote to «عصفورة» privately as a lid with no number - the groups
+        // the number is in list each member's phone, so a group colleague is still known
+        if (originalFrom && originalFrom.endsWith('@lid')) {
+            const pn = await pnFromGroups(sock, msg?.botId ?? sockBotId(sock), originalFrom);
+
+            if (pn) return pn;
+        }
     } catch (error) {
         console.error('resolveCustomerJid error:', error?.message || error);
     }
 
     return null;
+}
+
+const pnFromGroups = asfooraMention.pnFromGroups;
+
+function sockBotId(sock) {
+    return Object.keys(sessions).find(id => sessions[id] === sock) || 'unknown';
 }
 
 function getMessageText(msg) {

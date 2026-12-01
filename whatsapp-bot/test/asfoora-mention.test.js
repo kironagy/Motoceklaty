@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { mentionFor, senderPhone } = require('../asfoora-mention');
+const { mentionFor, senderPhone, pnFromGroups } = require('../asfoora-mention');
 
 const user = { id: '201100000000:7@s.whatsapp.net', lid: '99887766:7@lid' };
 const group = (message, key = {}) => ({ key: { remoteJid: '1203630@g.us', id: 'A1', participant: '5551@lid', ...key }, message });
@@ -41,4 +41,21 @@ test('the sender phone comes from participantAlt, else the lid mapping', async (
     const sock = { signalRepository: { lidMapping: { getPNForLID: async () => '201099999999@s.whatsapp.net' } } };
     assert.strictEqual(await senderPhone(sock, { key: { participant: '5551@lid' } }), '201099999999');
     assert.strictEqual(await senderPhone({}, { key: { participant: '5551@lid' } }), null);
+});
+
+test('a private lid is found among the members of her groups', async () => {
+    let asked = 0;
+    const stored = [];
+    const sock = {
+        groupFetchAllParticipating: async () => { asked++; return { g: { participants: [
+            { id: '275732672598243@lid', phoneNumber: '201126655757@s.whatsapp.net' },
+            { id: '201028887119@s.whatsapp.net', lid: '5551:3@lid' },
+        ] } }; },
+        signalRepository: { lidMapping: { storeLIDPNMappings: async (pairs) => { stored.push(...pairs); } } },
+    };
+    assert.strictEqual(await pnFromGroups(sock, 'b1', '275732672598243@lid'), '201126655757@s.whatsapp.net');
+    assert.strictEqual(await pnFromGroups(sock, 'b1', '5551@lid'), '201028887119@s.whatsapp.net');
+    assert.strictEqual(await pnFromGroups(sock, 'b1', '999@lid'), null);
+    assert.strictEqual(asked, 1);
+    assert.strictEqual(stored.length, 2);
 });
