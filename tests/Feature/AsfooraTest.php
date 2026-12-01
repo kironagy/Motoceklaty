@@ -747,4 +747,30 @@ class AsfooraTest extends TestCase
         $this->actingAs($this->staff(['is_hitler' => true]), 'filament');
         $this->get(Asfoora::getUrl())->assertOk()->assertSee('عصفورة');
     }
+
+    /** Live 2026-12-01: «مين عدّل في الخزنة» named Manga and El Hawi and missed Walaa's 5 letter edits */
+    public function test_showroom_actions_reads_every_part_of_the_showroom_at_once(): void
+    {
+        $walaa = $this->staff(['name' => 'Walaa']);
+        $manga = $this->staff(['name' => 'Manga']);
+        $owner = $this->staff(['name' => 'El Hawi', 'is_hitler' => true]);
+        $log = fn ($type, $id, $by, $event, $props, $at) => DB::table('activity_log')->insert(['log_name' => 'default', 'description' => $event, 'subject_type' => $type, 'subject_id' => $id,
+            'causer_type' => Staff::class, 'causer_id' => $by, 'event' => $event, 'properties' => json_encode($props), 'created_at' => $at, 'updated_at' => $at]);
+        foreach ([245, 234, 250, 250, 250] as $i => $letter) {
+            $log(\App\Models\Letter::class, $letter, $walaa->id, 'updated', ['attributes' => ['paid' => 2000 + $i], 'old' => ['paid' => 1000]], '2026-11-30 15:0'.$i.':00');
+        }
+        $log(\App\Models\InventoryItem::class, 184, $manga->id, 'updated', ['attributes' => ['customer_name' => 'محمد'], 'old' => ['customer_name' => null]], '2026-11-30 20:47:00');
+        $log(\App\Models\TreasuryExpense::class, 602, $owner->id, 'created', ['attributes' => ['total_amount' => 500]], '2026-11-30 02:42:00');
+        $log(\App\Models\InstallmentRequest::class, 1, $walaa->id, 'updated', ['attributes' => ['status' => 'new'], 'old' => ['status' => 'paused']], '2026-11-30 10:00:00');
+
+        $r = \App\Domain\Asfoora\AsfooraTools::call('showroom_actions', ['from' => '2026-11-30', 'to' => '2026-11-30']);
+
+        $this->assertSame(7, $r['total']);
+        $per = collect($r['per_employee'])->keyBy('الموظف');
+        $this->assertSame(['الجوابات' => 5], $per['Walaa']['حسب القسم']);
+        $this->assertSame(['المخزون' => 1], $per['Manga']['حسب القسم']);
+        $this->assertSame(['الخزنة (المصروفات)' => 1], $per['El Hawi']['حسب القسم']);
+        $this->assertStringContainsString('المدفوع: 1000 ← 2000', $r['rows'][1]['اللي اتغير']);
+        $this->assertSame(1, \App\Domain\Asfoora\AsfooraTools::call('showroom_actions', ['from' => '2026-11-30', 'to' => '2026-11-30', 'section' => 'treasury'])['total']);
+    }
 }

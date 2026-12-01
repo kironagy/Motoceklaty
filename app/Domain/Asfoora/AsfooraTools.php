@@ -212,6 +212,16 @@ class AsfooraTools
                 ]],
             ],
             [
+                'name' => 'showroom_actions',
+                'description' => 'Everything employees did in the showroom section (إدارة المعرض) in a time window, from every part of it at once: الجوابات (sale letters), المخزون (machines/pieces), الخزنة (expenses and their items), نقل مكن بين المعارض. Each row: the section, the item, added/edited/deleted, who, when, and the fields changed (old → new). Also a count per employee per section. The owner says «الخزنة» for this whole section: for «مين عدّل في الخزنة / المعرض / الجوابات / المخزون» call this ONCE, without guessing which part, and answer with every employee it lists. Never write SQL on activity_log for the showroom.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'from' => ['type' => 'string', 'description' => 'Start, "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" (Cairo). Default: today 00:00.'],
+                    'to' => ['type' => 'string', 'description' => 'End, same format (a bare day = to its end). Default: now.'],
+                    'by_staff' => ['type' => 'string', 'description' => 'Only what this employee did (number, part of name or email).'],
+                    'section' => ['type' => 'string', 'enum' => ['all', 'letters', 'inventory', 'treasury', 'transfers'], 'description' => 'Only one part, when he names it precisely («الجوابات» = letters, «المصروفات» = treasury). Default all - «الخزنة» alone means all.'],
+                ]],
+            ],
+            [
                 'name' => 'request_draft',
                 'description' => 'The request he is filing through you in this chat ("عايز أرفع طلب"): what is filled, the photos he sent (already read: what each one is, where it went, what is on it), what is missing, warnings, blockers, complete. Call it to start one, after every change, and before you show him the summary. new=true starts a fresh one (drops the open one); cancel=true drops it.',
                 'parameters' => ['type' => 'object', 'properties' => [
@@ -282,6 +292,7 @@ class AsfooraTools
                 'forget' => ['deleted' => (bool) \App\Models\AsfooraMemory::whereKey((int) ($args['id'] ?? 0))->delete()],
                 'request_details' => self::details((int) ($args['id'] ?? 0)),
                 'system_actions' => self::actions($args),
+                'showroom_actions' => self::showroomActions($args),
                 'request_draft' => self::draft($args),
                 'request_draft_update' => self::draftUpdate($args),
                 'request_draft_submit' => self::draftSubmit(),
@@ -1034,6 +1045,88 @@ class AsfooraTools
      * log row is labelled, and transfers are counted per receiver: different requests, the ones
      * moved away again (a mistake undone), and the ones he still holds.
      */
+    /** Owner 2026-12-01: «مين عدّل في الخزنة» found one part of the showroom per guess - this reads all of it */
+    private const SHOWROOM = [
+        \App\Models\Letter::class => ['letters', 'الجوابات', 'جواب'],
+        \App\Models\InventoryItem::class => ['inventory', 'المخزون', 'قطعة'],
+        \App\Models\Inventory::class => ['inventory', 'المخزون', 'مخزون موديل'],
+        \App\Models\TreasuryExpense::class => ['treasury', 'الخزنة (المصروفات)', 'صرف'],
+        \App\Models\TreasuryExpenseItem::class => ['treasury', 'الخزنة (المصروفات)', 'بند صرف'],
+    ];
+
+    private const SHOWROOM_FIELDS = [
+        'customer_name' => 'اسم العميل', 'phone' => 'التليفون', 'national_id' => 'الرقم القومي', 'address' => 'العنوان', 'cash' => 'الكاش',
+        'limit' => 'الليمت', 'admin_fees' => 'المصاريف الإدارية', 'paid' => 'المدفوع', 'remaining' => 'المتبقي', 'chassis_number' => 'الشاسيه',
+        'engine_number' => 'الماتور', 'color' => 'اللون', 'status' => 'الحالة', 'sold_at' => 'وقت البيع', 'sold_by' => 'البائع',
+        'returned_at' => 'المرتجع', 'is_returned' => 'مرتجع', 'warehouse_id' => 'المعرض', 'inventory_id' => 'المخزون', 'letter_image' => 'صورة الجواب',
+        'customer_id_image' => 'صورة البطاقة', 'total_amount' => 'الإجمالي', 'amount' => 'المبلغ', 'expense_item' => 'البند', 'expense_date' => 'التاريخ',
+        'notes' => 'ملاحظات', 'note' => 'ملاحظة', 'staff_id' => 'الموظف',
+    ];
+
+    private static function showroomActions(array $args): array
+    {
+        $at = fn (?string $v, bool $end) => blank($v) ? null
+            : (preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($v)) ? ($end ? Carbon::parse($v)->endOfDay() : Carbon::parse($v)->startOfDay()) : Carbon::parse($v));
+        $from = $at($args['from'] ?? null, false) ?? now()->startOfDay();
+        $to = $at($args['to'] ?? null, true) ?? now();
+        $by = self::staffIds($args['by_staff'] ?? null);
+        $section = in_array($args['section'] ?? 'all', ['letters', 'inventory', 'treasury', 'transfers'], true) ? $args['section'] : 'all';
+        $types = array_keys(array_filter(self::SHOWROOM, fn ($t) => $section === 'all' || $t[0] === $section));
+        $names = \App\Models\Staff::pluck('name', 'id');
+        $name = fn ($id) => $id === null || $id === '' ? 'غير مسجل' : ($names[(int) $id] ?? '#'.$id);
+        $event = ['created' => 'إضافة', 'updated' => 'تعديل', 'deleted' => 'حذف'];
+
+        $rows = [];
+        if ($types !== []) {
+            $logs = DB::table('activity_log')->whereIn('subject_type', $types)->whereBetween('created_at', [$from, $to])
+                ->when($by !== null, fn ($q) => $q->whereIn('causer_id', $by ?: [0]))
+                ->orderBy('created_at')->orderBy('id')->limit(3000)
+                ->get(['subject_type', 'subject_id', 'causer_id', 'event', 'properties', 'created_at']);
+            foreach ($logs as $log) {
+                [, $label, $item] = self::SHOWROOM[$log->subject_type];
+                $p = json_decode((string) $log->properties, true) ?: [];
+                $new = (array) ($p['attributes'] ?? []);
+                $old = (array) ($p['old'] ?? []);
+                $changes = [];
+                if ($log->event === 'updated') {
+                    foreach ($new as $field => $value) {
+                        if (in_array($field, ['updated_at', 'created_at'], true) || ($old[$field] ?? null) == $value) {
+                            continue;
+                        }
+                        $show = fn ($v) => is_scalar($v) ? mb_substr((string) $v, 0, 60) : '…';
+                        $changes[] = (self::SHOWROOM_FIELDS[$field] ?? $field).': '.$show($old[$field] ?? '').' ← '.$show($value);
+                    }
+                }
+                $rows[] = ['القسم' => $label, 'العنصر' => $item.' #'.$log->subject_id, 'الحركة' => $event[$log->event] ?? (string) $log->event,
+                    'الموظف' => $name($log->causer_id), 'الوقت' => Carbon::parse($log->created_at)->format('Y-m-d h:i A'), 'اللي اتغير' => implode(' | ', array_slice($changes, 0, 8))];
+            }
+        }
+        // a machine moved between showrooms is its own table, not in the log
+        if (in_array($section, ['all', 'transfers'], true) && \Illuminate\Support\Facades\Schema::hasTable('inventory_transfers')) {
+            $warehouses = DB::table('warehouses')->pluck('name', 'id');
+            foreach (DB::table('inventory_transfers')->whereBetween('created_at', [$from, $to])
+                ->when($by !== null, fn ($q) => $q->whereIn('staff_id', $by ?: [0]))->orderBy('created_at')->limit(1000)->get() as $t) {
+                $rows[] = ['القسم' => 'نقل مكن بين المعارض', 'العنصر' => 'قطعة #'.$t->inventory_item_id, 'الحركة' => 'نقل',
+                    'الموظف' => $name($t->staff_id), 'الوقت' => Carbon::parse($t->created_at)->format('Y-m-d h:i A'),
+                    'اللي اتغير' => ($warehouses[$t->from_warehouse_id] ?? '#'.$t->from_warehouse_id).' ← '.($warehouses[$t->to_warehouse_id] ?? '#'.$t->to_warehouse_id)];
+            }
+            usort($rows, fn ($a, $b) => strcmp(Carbon::parse($a['الوقت'])->toDateTimeString(), Carbon::parse($b['الوقت'])->toDateTimeString()));
+        }
+
+        $per = [];
+        foreach ($rows as $r) {
+            $per[$r['الموظف']][$r['القسم']] = ($per[$r['الموظف']][$r['القسم']] ?? 0) + 1;
+        }
+
+        return [
+            'window' => ['from' => $from->toDateTimeString(), 'to' => $to->toDateTimeString()],
+            'total' => count($rows),
+            'per_employee' => collect($per)->map(fn ($sections, $who) => ['الموظف' => $who, 'الإجمالي' => array_sum($sections), 'حسب القسم' => $sections])->values()->all(),
+            'rows' => array_slice($rows, 0, 300),
+            'note' => count($rows) > 300 ? 'Only the first 300 rows are listed; the counts cover all.' : null,
+        ];
+    }
+
     private static function actions(array $args): array
     {
         $at = fn (?string $v, bool $end) => blank($v) ? null
