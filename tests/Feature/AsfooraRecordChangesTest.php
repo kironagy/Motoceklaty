@@ -69,7 +69,7 @@ class AsfooraRecordChangesTest extends TestCase
         $this->assertStringContainsString('change_status', $this->prepare([['model' => 'request', 'action' => 'update', 'id' => $id, 'fields' => ['status' => 'paused']]])['error']);
         $this->assertStringContainsString('password', $this->prepare([['model' => 'staff', 'action' => 'update', 'id' => $this->mahmoud->id, 'fields' => ['password' => 'x']]])['error']);
         $this->assertArrayHasKey('error', $this->prepare([['model' => 'staff', 'action' => 'update', 'id' => $this->mahmoud->id, 'fields' => ['is_hitler' => 1]]]));
-        $this->assertArrayHasKey('error', $this->prepare([['model' => 'staff', 'action' => 'delete', 'id' => $this->mahmoud->id]]));
+        $this->assertArrayHasKey('error', $this->prepare([['model' => 'staff', 'action' => 'delete', 'id' => $this->owner->id]])); // never an owner
         $this->assertArrayHasKey('error', $this->prepare([['model' => 'payments', 'action' => 'create', 'fields' => ['x' => 1]]]));
         $this->assertSame(0, AsfooraAction::count());
 
@@ -132,5 +132,19 @@ class AsfooraRecordChangesTest extends TestCase
             ->call('applyAction', $r['_action']);
 
         $this->assertSame('approved', $advance->fresh()->status);
+    }
+
+    /** Owner 2026-12-01: «امسح يوزر حسام تي ورودينا» - and he is told what goes with them */
+    public function test_an_employee_is_deleted_on_his_word_after_being_told_what_goes_with_him(): void
+    {
+        EmployeeAdvanceRequest::create(['staff_id' => $this->mahmoud->id, 'amount' => 500, 'request_date' => '2026-12-01', 'reason' => 'x']);
+        \App\Models\EmployeeBonus::create(['staff_id' => $this->mahmoud->id, 'amount' => 100, 'bonus_date' => '2026-12-01', 'reason' => 'x']);
+
+        $r = $this->prepare([['model' => 'staff', 'action' => 'delete', 'id' => $this->mahmoud->id]]);
+
+        $this->assertStringContainsString('1 سلفة، 1 مكافأة', $r['preview'][0]);
+        $this->assertNotNull(Staff::find($this->mahmoud->id));
+        AsfooraTools::applyAction(AsfooraAction::findOrFail($r['_action']), $this->owner->id);
+        $this->assertNull(Staff::find($this->mahmoud->id));
     }
 }

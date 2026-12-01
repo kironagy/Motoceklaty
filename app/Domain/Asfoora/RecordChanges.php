@@ -31,11 +31,12 @@ class RecordChanges
         'expense' => [\App\Models\TreasuryExpense::class, 'مصروف خزنة', ['create', 'update', 'delete'], null, []],
         'expense_item' => [\App\Models\TreasuryExpenseItem::class, 'بند مصروف', ['create', 'update', 'delete'], null, []],
         'letter' => [\App\Models\Letter::class, 'جواب', ['update', 'delete'], null, []],
-        'inventory_item' => [\App\Models\InventoryItem::class, 'قطعة في المخزون', ['update'], null, ['inventory_id', 'sold_at', 'sold_by', 'returned_at']],
+        'inventory_item' => [\App\Models\InventoryItem::class, 'قطعة في المخزون', ['update', 'delete'], null, ['inventory_id', 'sold_at', 'sold_by', 'returned_at']],
         'task' => [\App\Models\DailyTask::class, 'مهمة', ['create', 'update', 'delete'], null, []],
         'target' => [\App\Models\Target::class, 'تارجت', ['create', 'update', 'delete'], null, []],
-        'machine' => [\App\Models\Machine::class, 'مكنة (موديل)', ['update'], null, []],
-        'staff' => [\App\Models\Staff::class, 'موظف', ['update'], ['name', 'monthly_salary', 'attendance_time', 'departure_time', 'warehouse_id', 'branch_id',
+        'machine' => [\App\Models\Machine::class, 'مكنة (موديل)', ['update', 'delete'], null, []],
+        // owner 2026-12-01: «امسح يوزر حسام تي ورودينا» - deleting an employee too, never an owner (as the staff page)
+        'staff' => [\App\Models\Staff::class, 'موظف', ['update', 'delete'], ['name', 'monthly_salary', 'attendance_time', 'departure_time', 'warehouse_id', 'branch_id',
             'can_clock_in_any_branch', 'is_showroom_employee', 'is_company_employee', 'installment_system_id', 'notify_whatsapp'], []],
     ];
 
@@ -101,7 +102,13 @@ class RecordChanges
             }
             foreach ($ids as $id) {
                 $record = $found[$id];
+                if ($action === 'delete') {
+                    self::mayDelete($key, $record);
+                }
                 $before = $action === 'delete' ? self::summary($record) : collect($fields)->keys()->mapWithKeys(fn ($f) => [$f => self::plain($record->getAttribute($f))])->all();
+                if ($action === 'delete' && $key === 'staff') {
+                    $before = ['الاسم' => (string) $record->name, 'هيتمسح معاه' => self::staffCascade((int) $id)];
+                }
                 $items[] = ['op' => $i, 'model' => $key, 'action' => $action, 'id' => $id, 'before' => $before, 'after' => $action === 'delete' ? [] : $fields];
             }
         }
@@ -116,6 +123,39 @@ class RecordChanges
             'preview' => array_map(fn ($it) => self::line($it), $items),
             'note' => 'Nothing changed yet. Tell him exactly what will change (the preview) and that it runs when he presses «نفّذ» (on WhatsApp: replies «نفّذ»).',
         ];
+    }
+
+    /**
+     * Deleting an employee deletes his rows with him (the database cascades) - she says what before he confirms.
+     * Live 2026-12-01: attendance, advances, bonuses, deductions, vacations, treasury expenses, his WhatsApp bot.
+     */
+    public static function staffCascade(int $staffId): string
+    {
+        $gone = ['attendances' => 'يوم حضور', 'employee_advance_requests' => 'سلفة', 'employee_bonuses' => 'مكافأة', 'employee_deductions' => 'خصم',
+            'employee_vacation_requests' => 'إجازة', 'treasury_expenses' => 'مصروف خزنة', 'whatsapp_bots' => 'بوت واتساب', 'daily_tasks' => 'مهمة'];
+        $parts = [];
+        foreach ($gone as $table => $label) {
+            $column = $table === 'daily_tasks' ? 'assigned_to' : 'staff_id';
+            $n = \Illuminate\Support\Facades\Schema::hasTable($table) ? DB::table($table)->where($column, $staffId)->count() : 0;
+            if ($n) {
+                $parts[] = $n.' '.$label;
+            }
+        }
+        $requests = DB::table('installment_requests')->where('staff_id', $staffId)->count();
+
+        return ($parts ? implode('، ', $parts) : 'مفيش')
+            .($requests ? ' - و'.$requests.' طلب عليه هيفضلوا من غير موظف (حوّلهم الأول لو عايزهم مع حد)' : '');
+    }
+
+    /** what the pages also refuse to delete */
+    private static function mayDelete(string $key, Model $record): void
+    {
+        if ($key === 'staff' && ($record->is_hitler || (int) $record->getKey() === (int) auth('filament')->id())) {
+            throw new \InvalidArgumentException("{$record->name} is an owner (or you) - an owner is never deleted.");
+        }
+        if ($key === 'inventory_item' && $record->sold_at && ! $record->returned_at) {
+            throw new \InvalidArgumentException('That piece is sold (its letter holds the sale) - delete the letter, or return it first.');
+        }
     }
 
     /** runs a pending action as the owner who confirmed it */
