@@ -160,6 +160,15 @@ class AsfooraTools
                 ], 'required' => ['staff', 'reason']],
             ],
             [
+                'name' => 'cancel_deduction',
+                'description' => 'CANCELS (deletes) a salary deduction («الغي الخصم اللي على فلان»). Give deduction_id when you know it (add_deduction returned it, or a previous call of this listed it); otherwise give staff (+ date) and, when exactly one deduction matches, it is cancelled; when several match nothing is cancelled and they are listed - ask him which one.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'deduction_id' => ['type' => 'integer'],
+                    'staff' => ['type' => 'integer', 'description' => 'The employee\'s number from the staff list.'],
+                    'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD, the deduction\'s date (default: any in the last 31 days).'],
+                ]],
+            ],
+            [
                 'name' => 'watch_start',
                 'description' => 'Starts a background watch in this chat (each call = one more report on his phone; to change a running one pass its id in replaces) that keeps sending him news with a push to his phone until he stops it: new requests every hour ("ابعتلي الطلبات الجديدة كل ساعة") - it also says when there is nothing new - or any question repeated on a schedule.',
                 'parameters' => ['type' => 'object', 'properties' => [
@@ -285,6 +294,7 @@ class AsfooraTools
                 'change_status' => self::changeStatus($args),
                 'transfer_requests' => self::transfer($args),
                 'add_deduction' => self::deduction($args),
+                'cancel_deduction' => self::cancelDeduction($args),
                 // her own notebook - the only thing she writes, and never the system's data
                 'whatsapp_alerts' => self::whatsappAlerts($args),
                 'whatsapp_send' => self::whatsappSend($args),
@@ -818,6 +828,39 @@ class AsfooraTools
         }
 
         return ['deduction_id' => $d->id, 'employee' => $staff->name, 'days' => (float) $d->days, 'amount' => (float) $d->fresh()->amount, 'date' => $d->deduction_date->toDateString(), 'reason' => $d->reason];
+    }
+
+    /** Owner 2026-12-01: «الغي الخصم» - she could add one but not take it back */
+    private static function cancelDeduction(array $args): array
+    {
+        $actor = self::actor();
+        $q = \App\Models\EmployeeDeduction::query();
+        if (! empty($args['deduction_id'])) {
+            $q->whereKey((int) $args['deduction_id']);
+        } elseif (! empty($args['staff'])) {
+            $q->where('staff_id', (int) $args['staff'])
+                ->when(filled($args['date'] ?? null),
+                    fn ($q) => $q->whereDate('deduction_date', Carbon::parse($args['date'])->toDateString()),
+                    fn ($q) => $q->whereDate('deduction_date', '>=', now()->subDays(31)->toDateString()));
+        } else {
+            throw new \InvalidArgumentException('Give deduction_id, or staff (and date).');
+        }
+        $found = $q->latest('id')->limit(10)->get();
+        $describe = fn ($d) => ['deduction_id' => $d->id, 'employee' => \App\Models\Staff::whereKey($d->staff_id)->value('name'), 'days' => (float) $d->days,
+            'amount' => (float) $d->amount, 'date' => $d->deduction_date?->toDateString(), 'reason' => $d->reason];
+        if ($found->isEmpty()) {
+            return ['cancelled' => null, 'note' => 'No such deduction - nothing was cancelled.'];
+        }
+        if ($found->count() > 1) {
+            return ['cancelled' => null, 'matches' => $found->map($describe)->all(), 'note' => 'Several deductions match - nothing was cancelled. Ask him which one, then call again with its deduction_id.'];
+        }
+        $d = $found->first();
+        $row = $describe($d);
+        // kept in the log: there is no other copy once it is gone
+        \Illuminate\Support\Facades\Log::info('Asfoora cancelled a deduction', ['by' => $actor->id, 'row' => $d->getAttributes()]);
+        $d->delete();
+
+        return ['cancelled' => $row];
     }
 
     /** The groups the AI sorted the requests into: counts back to it, the tables to the Excel export. */

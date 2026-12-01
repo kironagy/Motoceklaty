@@ -773,4 +773,31 @@ class AsfooraTest extends TestCase
         $this->assertStringContainsString('المدفوع: 1000 ← 2000', $r['rows'][1]['اللي اتغير']);
         $this->assertSame(1, \App\Domain\Asfoora\AsfooraTools::call('showroom_actions', ['from' => '2026-11-30', 'to' => '2026-11-30', 'section' => 'treasury'])['total']);
     }
+
+    /** Owner 2026-12-01: «الغي الخصم» - she said she could not */
+    public function test_she_cancels_a_deduction_and_asks_when_several_match(): void
+    {
+        $owner = $this->staff(['is_hitler' => true]);
+        $manga = $this->staff(['name' => 'Manga', 'is_admin' => false, 'is_super_admin' => false, 'monthly_salary' => 6000]);
+        $this->actingAs($owner, 'filament');
+        $tools = \App\Domain\Asfoora\AsfooraTools::class;
+        $first = $tools::call('add_deduction', ['staff' => $manga->id, 'days' => 1, 'reason' => 'خصم يوم']);
+
+        $this->assertSame($first['deduction_id'], $tools::call('cancel_deduction', ['staff' => $manga->id])['cancelled']['deduction_id']);
+        $this->assertSame(0, \App\Models\EmployeeDeduction::count());
+
+        $tools::call('add_deduction', ['staff' => $manga->id, 'days' => 1, 'reason' => 'أ']);
+        $tools::call('add_deduction', ['staff' => $manga->id, 'days' => 2, 'reason' => 'ب']);
+        $r = $tools::call('cancel_deduction', ['staff' => $manga->id]);
+        $this->assertNull($r['cancelled']);
+        $this->assertCount(2, $r['matches']);
+        $this->assertSame(2, \App\Models\EmployeeDeduction::count());
+        $tools::call('cancel_deduction', ['deduction_id' => $r['matches'][0]['deduction_id']]);
+        $this->assertSame(1, \App\Models\EmployeeDeduction::count());
+
+        // only an owner, never a watch
+        auth('filament')->logout();
+        $this->assertArrayHasKey('error', $tools::call('cancel_deduction', ['staff' => $manga->id]));
+        $this->assertSame(1, \App\Models\EmployeeDeduction::count());
+    }
 }
