@@ -3,6 +3,7 @@ const {
     useMultiFileAuthState,
     DisconnectReason,
     fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion,
     downloadMediaMessage,
     generateMessageIDV2,
     Browsers,
@@ -144,6 +145,28 @@ const pacing = createHumanPacing();
 // Owner 2026-11-15: each number's own proxy (proxy-store.js); botId -> { agent, dispatcher, label }
 const proxyStore = createProxyStore({ dir: process.env.PROXY_DIR || path.join(__dirname, 'proxies') });
 const proxies = {};
+
+/**
+ * The WhatsApp Web version the bots announce. 2026-12-01 WhatsApp started refusing the version
+ * Baileys lists in its repository (every bot closed with 405 Connection Failure), so the live
+ * version is read from web.whatsapp.com first; the Baileys list is only the fallback.
+ */
+let waVersionCache = null;
+async function waWebVersion() {
+    if (waVersionCache && Date.now() - waVersionCache.at < 30 * 60 * 1000) return waVersionCache.version;
+    for (const lookup of [fetchLatestWaWebVersion, fetchLatestBaileysVersion]) {
+        try {
+            const { version, isLatest } = await lookup();
+            if (isLatest && Array.isArray(version)) {
+                waVersionCache = { version, at: Date.now() };
+                return version;
+            }
+        } catch (error) {
+            console.error('WhatsApp version lookup failed:', error?.message || error);
+        }
+    }
+    return waVersionCache?.version || (await fetchLatestBaileysVersion()).version;
+}
 
 function loadProxy(botId) {
     try {
@@ -990,7 +1013,7 @@ async function startSession(botId) {
     clearTimeout(reconnectTimers[botId]);
 
     const { state, saveCreds } = await useMultiFileAuthState(`./sessions/${botId}`);
-    const { version } = await fetchLatestBaileysVersion();
+    const version = await waWebVersion();
     const proxy = loadProxy(botId);
 
     if (proxy) console.log(`🌐 bot ${botId} connects through ${proxy.label}`);
