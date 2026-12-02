@@ -410,7 +410,9 @@
           if (!why && run.prevReason && mo?.reason && textIn(findEl(mo.reason)) === run.prevReason) why = run.prevReason;
           await sleep(200);
           if (!(await stillMine())) return;
-          await record(item, run.mainText || '', why ? mapStatus(mo || {}, why) : null, { ref: vars.ref || null, reason: why || 'السبب ماظهرش' });
+          // owner 2026-12-02: Aman gives more reasons than were taught - any reason read is written on the request
+          // and sets the status taught for «أي سبب تاني» (متوقف by default), not only the taught ones
+          await record(item, run.mainText || '', why ? (mapStatus(mo || {}, why) || mo?.other || 'paused') : null, { ref: vars.ref || null, reason: why || 'السبب ماظهرش' });
           await sleep(600);
           continue;
         }

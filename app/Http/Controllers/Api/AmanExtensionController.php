@@ -356,6 +356,8 @@ class AmanExtensionController extends Controller
             'map.*.more.reason' => 'nullable|array',
             'map.*.more.map' => 'array', 'map.*.more.map.*.text' => 'required|string|max:200',
             'map.*.more.map.*.status' => ['required', Rule::in([...self::INQUIRY_STATUSES, ...array_keys(self::OLD_INQUIRY_STATUSES)])],
+            // a reason read that matches none of the above (owner 2026-12-02): still written, with this status
+            'map.*.more.other' => ['nullable', Rule::in([...self::INQUIRY_STATUSES, ...array_keys(self::OLD_INQUIRY_STATUSES)])],
             'more' => 'nullable|array',
             'more.steps' => 'array',
             'more.steps.*.kind' => ['required', Rule::in(['select', 'fill', 'nid', 'click'])],
