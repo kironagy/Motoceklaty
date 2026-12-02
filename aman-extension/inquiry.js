@@ -124,7 +124,7 @@
           const map = t.map.map((m) => ({ ...m }));
           const mo = { steps: [], reason: null, map: [], ...(map[t.row].more || {}) };
           const rules = [...(mo.map || [])];
-          if (text && !rules.some((r) => norm(r.text) === norm(text))) rules.push({ text: clean(text, 120), status: 'paused' });
+          if (text && !rules.some((r) => norm(r.text) === norm(text))) rules.push({ text: clean(text, 120), status: 'paused_aman' });
           map[t.row] = { ...map[t.row], more: { ...mo, reason: locate(el, 'result'), reasonText: text, map: rules } };
           return { ...t, map, pick: null };
         });
@@ -411,8 +411,8 @@
           await sleep(200);
           if (!(await stillMine())) return;
           // owner 2026-12-02: Aman gives more reasons than were taught - any reason read is written on the request
-          // and sets the status taught for «أي سبب تاني» (متوقف by default), not only the taught ones
-          await record(item, run.mainText || '', why ? (mapStatus(mo || {}, why) || mo?.other || 'paused') : null, { ref: vars.ref || null, reason: why || 'السبب ماظهرش' });
+          // and sets the status taught for «أي سبب تاني» (متوقف امان by default), not only the taught ones
+          await record(item, run.mainText || '', why ? (mapStatus(mo || {}, why) || mo?.other || 'paused_aman') : null, { ref: vars.ref || null, reason: why || 'السبب ماظهرش' });
           await sleep(600);
           continue;
         }

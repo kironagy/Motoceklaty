@@ -110,7 +110,7 @@
   // each status (added by clicking it on Aman's page) says what it becomes here, or that it needs more
   // steps on Aman whose reason decides (Aman's Pending: متوقف امان with the reason, or استعلام عمل).
   const MORE = '_more';
-  const blankMore = () => ({ steps: [], reason: null, reasonText: '', map: [], other: 'paused' });
+  const blankMore = () => ({ steps: [], reason: null, reasonText: '', map: [], other: 'paused_aman' });
 
   // a recipe saved before statuses had their own steps kept one shared "more"
   function withRows(base) {
@@ -171,7 +171,7 @@
       text: m.text.trim(), status: m.status,
       // owner 2026-11-28: the reason typed by hand for this status, written on the request
       reason: m.status !== MORE ? (m.reason || '').trim() || null : null,
-      more: m.status === MORE ? { steps: m.more?.steps || [], reason: m.more?.reason || null, map: (m.more?.map || []).filter((r) => r.text?.trim()), other: m.more?.other || 'paused' } : null,
+      more: m.status === MORE ? { steps: m.more?.steps || [], reason: m.more?.reason || null, map: (m.more?.map || []).filter((r) => r.text?.trim()), other: m.more?.other || 'paused_aman' } : null,
     }));
     if (!map.length) return saveMsg('زوّد حالة واحدة على الأقل: دوس "دوس على حالة" وبعدين على الحالة في صفحة أمان.');
     const bad = map.find((m) => m.status === MORE && (!m.more.steps.length || !m.more.reason));
@@ -252,7 +252,7 @@
       + '<label class="f">لو السبب فيه الكلام ده، تبقى إيه عندنا</label><div class="rs"></div>'
       + '<div class="row" style="margin-top:4px"><button class="radd">+ سبب</button></div>'
       // owner 2026-12-02: a reason not in the list is still written on the request, with this status
-      + `<label class="f">أي سبب تاني يتسجل وتبقى الحالة</label><select class="rother">${statusOptions(mo.other || 'paused', false)}</select>`;
+      + `<label class="f">أي سبب تاني يتسجل وتبقى الحالة</label><select class="rother">${statusOptions(mo.other || 'paused_aman', false)}</select>`;
     const ol = box.querySelector('.ms-steps');
     mo.steps.forEach((x, j) => ol.appendChild(stepItem(x, j, mo.steps, (tt) => tt.map[i].more.steps)));
     box.querySelector('.rec').onclick = () => editTeach((tt) => {
@@ -264,7 +264,7 @@
     });
     box.querySelector('.why').onclick = () => editTeach((tt) => { tt.map[i].more = tt.map[i].more || blankMore(); tt.pick = 'reason'; tt.row = i; });
     box.querySelector('.rother').onchange = (e) => editTeach((tt) => { tt.map[i].more = { ...blankMore(), ...tt.map[i].more, other: e.target.value }; });
-    box.querySelector('.radd').onclick = () => editTeach((tt) => { tt.map[i].more.map.push({ text: '', status: 'paused' }); });
+    box.querySelector('.radd').onclick = () => editTeach((tt) => { tt.map[i].more.map.push({ text: '', status: 'paused_aman' }); });
     const rs = box.querySelector('.rs');
     (mo.map || []).forEach((r, j) => {
       const row = document.createElement('div');

@@ -313,19 +313,19 @@ class AmanExtensionController extends Controller
     private const INQUIRY_RECIPE = '_inquiry';
 
     /** Statuses the follow-up may set; "pending" = still under inquiry, nothing changes. */
-    // Owner 2026-11-28: every status can be picked (Aman's «Active» is «استلم المكنة»); «متوقف امان» stays
-    // out - a stop read on Aman is «متوقف» (OLD_INQUIRY_STATUSES)
-    public const INQUIRY_STATUSES = ['pending', 'approved', 'rejected', 'paused', 'work_check', 'canceled',
+    // Owner 2026-11-28: every status can be picked (Aman's «Active» is «استلم المكنة»)
+    public const INQUIRY_STATUSES = ['pending', 'approved', 'rejected', 'paused_aman', 'work_check', 'canceled',
         'delivered', 'transferred', 'edited', 'new', 'new_request'];
 
-    // Owner 2026-11-21: a stop read on Aman is "متوقف", not "متوقف امان"; recipes saved before still say paused_aman
-    private const OLD_INQUIRY_STATUSES = ['paused_aman' => 'paused'];
+    // Owner 2026-12-02: a stop read on Aman is «متوقف امان» again (2026-11-21 it was «متوقف»): recipes
+    // saved since then say paused, and a request under inquiry Aman stopped is stopped by Aman
+    private const OLD_INQUIRY_STATUSES = ['paused' => 'paused_aman'];
 
     public function inquiryRecipe()
     {
         $r = AmanRecipe::where('type', self::INQUIRY_RECIPE)->first();
 
-        $steps = $r ? json_decode(str_replace('"status":"paused_aman"', '"status":"paused"', json_encode($r->steps)), true) : null;
+        $steps = $r ? json_decode(str_replace(['"status":"paused"', '"other":"paused"'], ['"status":"paused_aman"', '"other":"paused_aman"'], json_encode($r->steps)), true) : null;
 
         return ['recipe' => $r ? $steps + ['version' => $r->version] : null, 'statuses' => array_intersect_key(
             \App\Filament\Resources\DeliveryResource::STATUS_LABELS, array_flip(self::INQUIRY_STATUSES))];
