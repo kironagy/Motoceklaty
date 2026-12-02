@@ -98,7 +98,7 @@
 
   async function waitFor(fn, ms = 10000) {
     const end = Date.now() + ms;
-    while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(250); }
+    while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(100); }
     return null;
   }
   // the inquiry follow-up (inquiry.js) finds Aman's elements the same way
@@ -503,9 +503,10 @@
 
   // The page hook marks ASP.NET async postbacks; dependent lists reload during them.
   async function settle() {
-    await sleep(350);
+    // owner 2026-12-02: «بطيئة جدا» - short fixed waits; the busy flag (polled every 50ms) does the real waiting
+    await sleep(150);
     await waitFor(() => document.documentElement.dataset.amanBusy !== '1', 15000);
-    await sleep(250);
+    await sleep(100);
   }
 
   /** Picks a dropdown option for a field/card source: exact value, then the value's words, then the full address. */
@@ -628,7 +629,7 @@
 
   // After a click: did the portal pop up a message?
   async function dialogAfter(since) {
-    await sleep(900);
+    await sleep(400);
     const { run } = await store.get('run');
     const d = (run?.dialogs || []).find((x) => x.at >= since);
     if (d && REJECTED.test(d.msg)) { await rejectedBefore(d.msg); return true; }
@@ -879,9 +880,9 @@
 
   /** After a click: wait for Aman's postback / page load to finish before the next step. */
   async function afterClick() {
-    await sleep(500);
+    await sleep(200);
     await waitFor(() => document.readyState === 'complete' && document.documentElement.dataset.amanBusy !== '1', 60000);
-    await sleep(400);
+    await sleep(150);
   }
 
   async function runLoop() {
@@ -936,7 +937,7 @@
         } catch (e) {
           await fail('حصلت مشكلة: ' + e.message);
         }
-        await sleep(150);
+        await sleep(50);
       }
     } finally {
       running = false;

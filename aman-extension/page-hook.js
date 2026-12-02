@@ -30,5 +30,5 @@
     if (window.__amanFakeBusy) busy = true;
     const v = busy ? '1' : '0';
     if (document.documentElement.dataset.amanBusy !== v) document.documentElement.dataset.amanBusy = v;
-  }, 150);
+  }, 50); // owner 2026-12-02: faster steps - the extension's short waits rely on seeing this quickly
 })();

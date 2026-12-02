@@ -18,7 +18,7 @@
   const sleep = (ms) => new Promise((r) => { try { chrome.runtime.sendMessage({ type: 'sleep', ms }, () => r()); } catch { setTimeout(r, ms); } });
   async function waitFor(fn, ms = 10000) {
     const end = Date.now() + ms;
-    while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(300); }
+    while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(150); }
     return null;
   }
   let myTab = null;
@@ -395,7 +395,7 @@
           } else {
             el.click();
           }
-          await sleep(s.kind === 'click' ? 900 : 300);
+          await sleep(s.kind === 'click' ? 500 : 150); // owner 2026-12-02: faster
           continue;
         }
 
@@ -411,7 +411,7 @@
           await sleep(200);
           if (!(await stillMine())) return;
           await record(item, run.mainText || '', why ? mapStatus(mo || {}, why) : null, { ref: vars.ref || null, reason: why || 'السبب ماظهرش' });
-          await sleep(1200);
+          await sleep(600);
           continue;
         }
 
@@ -436,7 +436,7 @@
         }
         // owner 2026-11-28: a status taught with a fixed reason (e.g. «عميل مرفوض من امان») writes it on the request
         await record(item, text || 'مفيش حالة ظهرت', status === '_more' ? null : status, { ref: vars.ref || null, reason: (status && status !== '_more' && row?.reason) || null });
-        await sleep(1200); // easy on Aman
+        await sleep(600); // easy on Aman
       }
     } finally {
       busy = false;
