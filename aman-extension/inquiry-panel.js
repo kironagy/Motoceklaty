@@ -35,7 +35,6 @@
     if (!recipe?.steps?.length) return say('error', 'وصفة متابعة الاستعلام لسه ماتعلّمتش. المسؤول يعلّمها من تبويب "تعليم".');
     const { inqBatch } = await store.get('inqBatch');
     if (!inqBatch?.items?.length) return say('error', 'اسحب الطلبات الأول.');
-    const users = $('inqUsers').value.split(/[,،]/).map((u) => u.trim()).filter(Boolean);
     const repeat = Number($('inqRepeat').value) || 0;
     const { inqRun: old } = await store.get('inqRun');
     // its own tab, so the uploader keeps its tab (owner: both run together)
@@ -45,19 +44,16 @@
       if (old.tabId && old.tabId !== tab.id) { try { await chrome.tabs.remove?.(old.tabId); } catch { /* already closed */ } }
       await store.set({ inqRun: {
         ...old, tabId: tab.id, status: 'running', recipe, step: 0, phase: null, mainText: null, moreRow: null,
-        retried: false, vars: {}, users, repeat, error: null,
+        retried: false, vars: {}, repeat, error: null,
       } });
       return;
     }
     await store.set({ inqRun: {
       tabId: tab.id, status: 'running', recipe, items: inqBatch.items, i: 0, step: 0, round: 1, vars: {}, batchAt: inqBatch.pulledAt,
-      // owner 2026-11-21: old requests were made under another employee's Aman user - he picks whose rows to copy
-      users, repeat, stats: {}, log: [], startedAt: Date.now(),
+      repeat, stats: {}, log: [], startedAt: Date.now(),
     } });
   };
 
-  store.get('inqUsers').then(({ inqUsers }) => { $('inqUsers').value = inqUsers || ''; });
-  $('inqUsers').oninput = () => store.set({ inqUsers: $('inqUsers').value });
 
   $('inqStop').onclick = async () => {
     const { inqRun } = await store.get('inqRun');
@@ -99,8 +95,7 @@
     $('inqBarWrap').hidden = run.status !== 'running';
     $('inqBar').style.width = total ? Math.round((run.i / total) * 100) + '%' : '0';
     const s = run.stats || {};
-    $('inqStats').innerHTML = (run.vars?.me ? `<b>يوزر أمان</b><span>${esc(run.vars.me)}</span>` : '')
-      + `<b>اللفة</b><span>${run.round || 1}</span><b>اتراجع</b><span>${s.checked || 0}</span>`
+    $('inqStats').innerHTML = `<b>اللفة</b><span>${run.round || 1}</span><b>اتراجع</b><span>${s.checked || 0}</span>`
       + `<b>حالته اتغيرت</b><span>${s.changed || 0}</span><b>من غير حالة متعلّمة</b><span>${s.unknown || 0}</span>`
       + (s.errors ? `<b>مشاكل</b><span>${s.errors}</span>` : '');
     const log = run.log || [];
@@ -131,7 +126,7 @@
     base = base || {};
     await store.set({ inqTeach: {
       active: true, rec, tabId: tab.id, pick: null, phase: null, row: null, url: base.url || tab.url, steps: base.steps || [],
-      user: base.user || null, userText: '', result: base.result || null, lastText: '', map: withRows(base),
+      result: base.result || null, lastText: '', map: withRows(base),
     } });
   }
 
@@ -150,7 +145,7 @@
 
   document.querySelectorAll('[data-inqpick]').forEach((b) => b.onclick = async () => {
     const { inqTeach } = await store.get('inqTeach');
-    if (inqTeach) await store.set({ inqTeach: { ...inqTeach, pick: b.dataset.inqpick, copyA: null } });
+    if (inqTeach) await store.set({ inqTeach: { ...inqTeach, pick: b.dataset.inqpick } });
   });
 
   async function editTeach(fn) {
@@ -182,7 +177,7 @@
     const bad = map.find((m) => m.status === MORE && (!m.more.steps.length || !m.more.reason));
     if (bad) return saveMsg('الحالة "' + bad.text + '": سجّل خطواتها ودوس على السبب.');
     try {
-      const body = { url: t.url, steps, result: t.result, user: t.user || null, map };
+      const body = { url: t.url, steps, result: t.result, map };
       const r = await AMAN.api('PUT', '/inquiry/recipe', body);
       $('inqTeachMsg').textContent = '';
       recipe = { ...body, version: r.version };
@@ -197,7 +192,7 @@
   function stepLine(x) {
     if (x.kind === 'select') return 'اختار "' + esc(x.text || x.value) + '"';
     if (x.kind === 'click') return 'دوس "' + esc(x.target?.text || x.target?.label || x.target?.id || x.target?.tag) + '"';
-    if (x.kind === 'copy') return 'من الجدول: الصف اللي في عمود "' + esc(x.userHeader || ('رقم ' + (x.userCol + 1))) + '" يوزرنا، انسخ "' + esc(x.refHeader || ('عمود ' + (x.refCol + 1))) + '"' + (x.sample ? ' <span class="muted">(زي ' + esc(x.sample) + ')</span>' : '');
+    if (x.kind === 'copy') return 'من الجدول: انسخ "' + esc(x.refHeader || ('عمود ' + (x.refCol + 1))) + '"' + (x.sample ? ' <span class="muted">(زي ' + esc(x.sample) + ')</span>' : '');
     return 'اكتب';
   }
 
@@ -294,7 +289,7 @@
     $('inqPicks').hidden = !active;
     if (!active) return;
     const rowName = t.map?.[t.row]?.text || '';
-    const pickText = { fill: 'دوس على الخانة في صفحة أمان…', user: 'دوس على اسم اليوزر في صفحة أمان…', copy: 'دوس على اسم اليوزر في صف من الجدول…', copy2: 'دلوقتي دوس على رقم الطلب في نفس الصف…', status: 'دوس على الحالة في صفحة أمان…', result: 'دوس على الحالة في صفحة أمان…', reason: 'دوس على السبب في صفحة أمان (الحالة "' + rowName + '")…' }[t.pick];
+    const pickText = { fill: 'دوس على الخانة في صفحة أمان…', copy: 'دوس على رقم الطلب في جدول النتايج…', status: 'دوس على الحالة في صفحة أمان…', result: 'دوس على الحالة في صفحة أمان…', reason: 'دوس على السبب في صفحة أمان (الحالة "' + rowName + '")…' }[t.pick];
     $('inqPickMsg').hidden = !pickText;
     $('inqPickMsg').textContent = pickText || '';
     const rec = t.rec !== false;
@@ -305,8 +300,7 @@
     ol.innerHTML = '';
     (t.steps || []).forEach((x, i) => ol.appendChild(stepItem(x, i, t.steps, (tt) => tt.steps)));
     if (!(t.steps || []).length) ol.innerHTML = '<li class="muted">لسه مافيش خطوات. اعمل الاستعلام في صفحة أمان.</li>';
-    $('inqInfo').innerHTML = `<b>يوزر أمان</b><span>${t.user ? '✓ ' + esc(t.userText || 'اتعلّم') : '<span class="warn">لسه</span>'}</span>`
-      + `<b>مكان الحالة</b><span>${t.result ? '✓ ' + esc(t.lastText || 'اتعلّم') : '<span class="warn">لسه</span>'}</span>`;
+    $('inqInfo').innerHTML = `<b>مكان الحالة</b><span>${t.result ? '✓ ' + esc(t.lastText || 'اتعلّم') : '<span class="warn">لسه</span>'}</span>`;
     // typing in a status box: a re-render now would drop what is being typed
     const typing = document.activeElement && $('inqMap').contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
     if (typing) return;

@@ -2,8 +2,8 @@
 // Teach (inqTeach) - its own recipe, recorded in order like the upload recipes:
 //   - picks in a list (the search type) and clicks are recorded as they happen;
 //   - "علّم خانة": a box filled from the national id, the copied request number, or motobot's Aman number;
-//   - "اسم يوزر أمان": where Aman shows the signed-in user (Shady_Amr_auto);
-//   - "انسخ من الجدول": in Aman's results table, the row whose user is ours gives its request number;
+//   - "انسخ من الجدول": in Aman's results table, the request number column (owner 2026-12-02: no longer
+//     only the row of our Aman user - a name that did not match stopped many requests from being followed);
 //   - "مكان الحالة": where Aman writes the status.
 // Run (inqRun): replay it for every request under inquiry, read the status, send it to motobot.
 // A step that reloads the page (ASP.NET postback) is fine: the step number is kept in storage and resumes here.
@@ -51,9 +51,7 @@
   let banner = null;
   const PICK = {
     fill: 'دوس على الخانة اللي هتتملي (الرقم القومي أو رقم الطلب)',
-    user: 'دوس على اسم يوزر أمان (مثلا Shady_Amr_auto اللي فوق)',
-    copy: 'في جدول النتايج: دوس على الخانة اللي فيها اسم اليوزر',
-    copy2: 'دلوقتي دوس على رقم الطلب في نفس الصف',
+    copy: 'في جدول النتايج: دوس على رقم الطلب',
     result: 'دوس على المكان اللي أمان بيكتب فيه حالة العميل',
     reason: 'دوس على المكان اللي أمان بيكتب فيه السبب',
     status: 'دوس على الحالة اللي أمان كتبها',
@@ -112,20 +110,12 @@
         const hasFill = (teach.steps || []).some((s) => s.kind === 'fill' || s.kind === 'nid');
         addStep({ kind: 'fill', target: locate(box), source: hasFill ? 'ref' : 'national_id' });
         update('inqTeach', (t) => (t ? { ...t, pick: null } : t));
-      } else if (kind === 'user') {
-        update('inqTeach', (t) => (t ? { ...t, user: locate(el, 'result'), userText: clean(el.innerText, 80), pick: null } : t));
-      } else if (kind === 'copy' || kind === 'copy2') {
+      } else if (kind === 'copy') {
         const td = el.closest('td, th');
         const table = td?.closest('table');
         if (!td || !table) return alert('دوس على خانة جوه جدول النتايج.');
-        if (kind === 'copy') {
-          update('inqTeach', (t) => (t ? { ...t, pick: 'copy2', copyA: { table: locate(table, 'result'), col: td.cellIndex, header: headerOf(table, td.cellIndex), text: cellText(td) } } : t));
-        } else {
-          const a = teach.copyA;
-          if (!a) return;
-          addStep({ kind: 'copy', table: a.table, userCol: a.col, userHeader: a.header, userSample: a.text, refCol: td.cellIndex, refHeader: headerOf(table, td.cellIndex), sample: cellText(td) });
-          update('inqTeach', (t) => (t ? { ...t, pick: null, copyA: null } : t));
-        }
+        addStep({ kind: 'copy', table: locate(table, 'result'), refCol: td.cellIndex, refHeader: headerOf(table, td.cellIndex), sample: cellText(td) });
+        update('inqTeach', (t) => (t ? { ...t, pick: null } : t));
       } else if (kind === 'reason') {
         // the reason of the status being taught: where it shows, and its words as a first rule
         const text = clean(el.innerText || el.value, 300);
@@ -192,8 +182,6 @@
   }
 
   // ---------- run ----------
-  const userLink = () => [...document.querySelectorAll('a[href*="resetpassword" i], a[href*="changepassword" i]')].find((a) => clean(a.innerText, 80)) || null;
-
   // a recipe that ends typing the request number without pressing search (owner 2026-11-21):
   // press the search taught after the first box again
   function withSearch(steps) {
@@ -249,19 +237,13 @@
     return marks;
   }
 
-  // the row of our Aman user -> its request number (the newest when there are several)
-  function copyRef(step, names) {
-    const wanted = names.map(norm).filter(Boolean);
+  // the request number in the results table (the newest when there are several). Owner 2026-12-02: any
+  // row, whoever's Aman user made it - matching the user's name left many requests unfollowed.
+  function copyRef(step) {
     const table = findEl(step.table);
     if (!table) return { missing: true };
-    const uc = columnIndex(table, step.userHeader, step.userCol);
     const rc = columnIndex(table, step.refHeader, step.refCol);
-    const isMe = (td) => { const u = norm(cellText(td)); return u && wanted.some((w) => u === w || u.includes(w)); };
-    let mine = dataRows(table).filter((r) => isMe(r.cells[uc]));
-    // owner 2026-11-28: the name column sat past Aman's horizontal scroll, so the taught "user" cell
-    // was the request number itself and no row ever matched: the name is looked for in the whole row
-    if (!mine.length) mine = dataRows(table).filter((r) => [...r.cells].some(isMe));
-    const refs = mine.map((r) => digits(cellText(r.cells[rc])) || cellText(r.cells[rc])).filter(Boolean);
+    const refs = dataRows(table).map((r) => digits(cellText(r.cells[rc])) || cellText(r.cells[rc])).filter(Boolean);
     if (!refs.length) return { none: true };
     return { ref: refs.sort((a, b) => (b.length - a.length) || (b > a ? 1 : -1))[0], count: refs.length };
   }
@@ -288,7 +270,7 @@
       if (row.changed) s.changed = (s.changed || 0) + 1;
       if (!status) s.unknown = (s.unknown || 0) + 1;
       if (row.error) s.errors = (s.errors || 0) + 1;
-      return { ...r, i: r.i + 1, step: 0, phase: null, mainText: null, moreRow: null, retried: false, vars: { me: r.vars?.me }, stats: s, log: [row, ...(r.log || [])].slice(0, 300), error: null };
+      return { ...r, i: r.i + 1, step: 0, phase: null, mainText: null, moreRow: null, retried: false, vars: {}, stats: s, log: [row, ...(r.log || [])].slice(0, 300), error: null };
     });
   }
 
@@ -333,16 +315,7 @@
         const vars = run.vars || {};
 
         if (step === 0 && !more) {
-          // our Aman user, read off the page once per run
-          let me = vars.me || (run.users?.length ? run.users.join('، ') : '');
-          if (!me && (recipe.user || steps.some((s) => s.kind === 'copy'))) {
-            // owner 2026-11-21: the marked spot was not found on the run's page; the header link to
-            // Aman's own password page carries the user name on every page
-            me = textIn(await waitFor(() => (recipe.user && findEl(recipe.user)) || userLink(), 10000)) || textIn(userLink());
-            if (!me) return fail('مش لاقي اسم يوزر أمان في الصفحة. اكتبه في خانة "يدور على يوزر أمان مين".');
-          }
-          await update('inqRun', (r) => ({ ...r, vars: { ...(r.vars || {}), me }, origin: performance.timeOrigin }));
-          if (!vars.me && me) continue;
+          await update('inqRun', (r) => ({ ...r, origin: performance.timeOrigin }));
         }
 
         if (step < steps.length) {
@@ -355,17 +328,17 @@
               return tb && (tb.dataset.motoSeen !== '1' || clean(tb.innerText, 3000) !== run.prevTable) ? tb : null;
             }, 15000);
             await sleep(300);
-            const got = copyRef(s, run.users?.length ? run.users : [vars.me || '']);
+            const got = copyRef(s);
             if (!(await stillMine())) return;
             if (!got.ref) {
               // no table at all (Aman was slow, or the search ran before the page was ready): this customer
               // from the top once before it is written down
               if (got.missing && !run.retried) {
-                await update('inqRun', (r) => ({ ...r, step: 0, retried: true, vars: { me: r.vars?.me } }));
+                await update('inqRun', (r) => ({ ...r, step: 0, retried: true, vars: {} }));
                 location.href = recipe.url;
                 return;
               }
-              await record(item, got.missing ? 'جدول النتايج ماظهرش' : 'مافيش طلب في الجدول باسم ' + (vars.me || 'اليوزر'), null);
+              await record(item, got.missing ? 'جدول النتايج ماظهرش' : 'مافيش رقم طلب في جدول النتايج', null);
               location.href = recipe.url;
               return;
             }
