@@ -163,6 +163,15 @@ class RecordChanges
         if ($key === 'staff' && ($n = DB::table('treasury_expenses')->where('staff_id', $record->getKey())->count())) {
             throw new \InvalidArgumentException("{$record->name} recorded {$n} treasury expenses - deleting him deletes them. Tell the owner; it is not done from here.");
         }
+        // live 2026-12-05: «امسحهم» on four tricycle models - the database would have taken 72 installment
+        // requests with them (cascade) and refused over their applications. A model in use is switched off instead.
+        if ($key === 'machine') {
+            $reqs = DB::table('installment_requests')->where('machine_id', $record->getKey())->count();
+            $apps = DB::table('applications')->where('machine_id', $record->getKey())->count();
+            if ($reqs || $apps) {
+                throw new \InvalidArgumentException("{$record->name} is on {$reqs} installment requests and {$apps} applications - deleting it would delete those requests. It is not deleted; offer to switch it off instead (update is_active=false), which hides it from new requests.");
+            }
+        }
         if ($key === 'inventory_item' && $record->sold_at && ! $record->returned_at) {
             throw new \InvalidArgumentException('That piece is sold (its letter holds the sale) - delete the letter, or return it first.');
         }
@@ -222,7 +231,9 @@ class RecordChanges
                 });
             } catch (\Throwable $e) {
                 report($e);
-                $failed[] = $label.' #'.($it['id'] ?? 'جديد').': '.mb_substr($e->getMessage(), 0, 150);
+                // a raw SQL error told him nothing - say what it means
+                $why = str_contains($e->getMessage(), '1451') ? 'مربوط بسجلات تانية في السيستم فما اتمسحش' : mb_substr($e->getMessage(), 0, 150);
+                $failed[] = $label.' #'.($it['id'] ?? 'جديد').': '.$why;
             }
         }
         $result = ['done' => $done, 'skipped' => $skipped, 'failed' => $failed, 'created' => array_values($created)];

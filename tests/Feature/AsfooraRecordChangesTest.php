@@ -170,6 +170,22 @@ class AsfooraRecordChangesTest extends TestCase
         $this->assertStringContainsString('treasury expenses', $this->prepare([['model' => 'staff', 'action' => 'delete', 'id' => $this->mahmoud->id]])['error']);
     }
 
+    /** Live 2026-12-05: «امسحهم» on tricycle models still on requests - the database would cascade them away */
+    public function test_a_machine_on_requests_is_not_deleted_and_an_unused_one_is(): void
+    {
+        $brand = DB::table('brands')->insertGetId(['name' => 'CMG', 'image' => 'x.png', 'created_at' => now(), 'updated_at' => now()]);
+        $used = DB::table('machines')->insertGetId(['name' => 'Cmg tiger', 'brand_id' => $brand, 'created_at' => now(), 'updated_at' => now()]);
+        $unused = DB::table('machines')->insertGetId(['name' => 'G- Max', 'brand_id' => $brand, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('installment_requests')->insert(['applicant_name' => 'عميل', 'applicant_phone' => '01000000001', 'installment_type' => 'امان', 'machine_id' => $used, 'months' => 24, 'status' => 'new', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->assertStringContainsString('1 installment requests', $this->prepare([['model' => 'machine', 'action' => 'delete', 'id' => $used]])['error']);
+
+        $r = $this->prepare([['model' => 'machine', 'action' => 'delete', 'id' => $unused]]);
+        \App\Domain\Asfoora\RecordChanges::apply(AsfooraAction::find($r['_action']), $this->owner->id);
+        $this->assertSame([1, 0], [DB::table('machines')->where('id', $used)->count(), DB::table('machines')->where('id', $unused)->count()]);
+        $this->assertSame(1, DB::table('installment_requests')->count());
+    }
+
     /** Live 2026-12-01: in the page too, a typed «نفذ» runs her prepared change instead of a new question */
     public function test_his_word_in_the_page_runs_the_prepared_change(): void
     {
