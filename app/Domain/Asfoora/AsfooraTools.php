@@ -145,7 +145,7 @@ class AsfooraTools
                 'description' => 'MOVES requests to another employee now ("حوّل الطلب ده لفلان"، "حوّل طلبات فلان المتوقفة لعلان"): get the numbers first (list_requests / run_sql), then call with them. The log shows the owner moved them. At most 500 per call.',
                 'parameters' => ['type' => 'object', 'properties' => [
                     'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Request numbers.'],
-                    'to_staff' => ['type' => 'integer', 'description' => 'The employee\'s number from the staff list.'],
+                    'to_staff' => ['type' => 'string', 'description' => 'The employee named in THIS message: his name as in the staff list (e.g. «sama» when he wrote «لسما») or his number. Read it from this message every time - never reuse the employee of an earlier transfer.'],
                 ], 'required' => ['ids', 'to_staff']],
             ],
             [
@@ -869,10 +869,9 @@ class AsfooraTools
     private static function transfer(array $args): array
     {
         $actor = self::actor();
-        $to = \App\Models\Staff::find((int) ($args['to_staff'] ?? 0));
-        if (! $to) {
-            throw new \InvalidArgumentException('No employee with that number - check the staff list.');
-        }
+        // Live 2026-12-04: «حوّلي 20 كمان لسما» right after 20 to Habiba went to Habiba again - the number
+        // from the last call was reused. The name he wrote is matched here, spelling evened out.
+        $to = self::transferTarget((string) ($args['to_staff'] ?? ''));
         $done = $same = $missing = [];
         $from = [];
         foreach (self::ids($args) as $id) {
@@ -893,6 +892,34 @@ class AsfooraTools
         }
 
         return ['moved' => count($done), 'to' => $to->name, 'by' => $actor->name, 'moved_from' => $from, 'already_his' => $same, 'not_found' => $missing];
+    }
+
+    private static function transferTarget(string $who): \App\Models\Staff
+    {
+        $who = trim(ltrim(trim($who), '#'));
+        if (ctype_digit($who)) {
+            return \App\Models\Staff::find((int) $who) ?? throw new \InvalidArgumentException('No employee with that number - check the staff list.');
+        }
+        // «لسما» / «لحبيبه»: the Arabic «ل» (to) glued to the name
+        $names = array_unique(array_filter([$who, preg_replace('/^ل(?=\p{L}{3,})/u', '', $who)]));
+        $hits = \App\Models\Staff::get(['id', 'name', 'email'])->filter(function ($s) use ($names) {
+            foreach ($names as $n) {
+                [$k, $name] = [mb_strtolower(NameMatch::normalize($n)), mb_strtolower(NameMatch::normalize((string) $s->name))];
+                if ($k !== '' && ($name === $k || str_starts_with(mb_strtolower((string) $s->email), mb_strtolower($n).'@')
+                    || NameMatch::score($k, $name) >= 1 || NameMatch::score($name, $k) >= 1)) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+        if ($hits->count() !== 1) {
+            throw new \InvalidArgumentException($hits->isEmpty()
+                ? "No employee called «{$who}» - find him in the staff list (Arabic/English spelling) and call again with his number."
+                : "«{$who}» is more than one employee: ".$hits->map(fn ($s) => "#{$s->id} {$s->name}")->implode('، ').' - ask which.');
+        }
+
+        return $hits->first();
     }
 
     private static function deduction(array $args): array
@@ -1383,13 +1410,24 @@ class AsfooraTools
         $toStaff = self::staffIds($args['to_staff'] ?? null);
         $fromStaff = self::staffIds($args['from_staff'] ?? null);
 
-        $logs = DB::table('activity_log')
+        // Live 2026-12-04: «حوّلتلهم 20 و20» from Nov 1 read only the window's first 5000 log rows (up to
+        // Nov 19), so the transfers she had made an hour before «weren't recorded» and she took back the
+        // truth. The kind and the employees are filtered in SQL now, and a cut list says so.
+        $staffOf = fn (string $side) => "CAST(JSON_UNQUOTE(JSON_EXTRACT(properties, '$.{$side}.staff_id')) AS UNSIGNED)";
+        $query = DB::table('activity_log')
             ->where('subject_type', InstallmentRequest::class)
             ->whereBetween('created_at', [$from, $to])
             ->when($by !== null, fn ($q) => $q->whereIn('causer_id', $by ?: [0]))
             ->when(! empty($args['ids']), fn ($q) => $q->whereIn('subject_id', array_map('intval', (array) $args['ids'])))
-            ->orderBy('created_at')->orderBy('id')
-            ->limit(5000)
+            ->when($kind === 'transfer' || $toStaff !== null || $fromStaff !== null, fn ($q) => $q->whereRaw("JSON_EXTRACT(properties, '$.attributes.staff_id') IS NOT NULL")
+                ->whereRaw("JSON_EXTRACT(properties, '$.old.staff_id') IS NOT NULL"))
+            ->when($toStaff !== null, fn ($q) => $q->whereIn(DB::raw($staffOf('attributes')), $toStaff ?: [0]))
+            ->when($fromStaff !== null, fn ($q) => $q->whereIn(DB::raw($staffOf('old')), $fromStaff ?: [0]))
+            ->when($kind === 'status', fn ($q) => $q->whereRaw("JSON_EXTRACT(properties, '$.attributes.status') IS NOT NULL"))
+            ->when($kind === 'created', fn ($q) => $q->where('event', 'created'));
+        $found = (clone $query)->count();
+        $logs = $query->orderBy('created_at')->orderBy('id')
+            ->limit(20000)
             ->get(['id', 'subject_id', 'causer_id', 'description', 'event', 'properties', 'created_at']);
 
         $names = \App\Models\Staff::pluck('name', 'id');
@@ -1497,6 +1535,7 @@ class AsfooraTools
         return [
             'from' => $from->format('Y-m-d H:i'),
             'to' => $to->format('Y-m-d H:i'),
+            'cut' => $found > 20000 ? "Only the first 20000 of {$found} log rows were read: the counts are partial - ask for a shorter window, never say something did not happen." : null,
             'total_actions' => count($rows),
             'by_kind' => collect($rows)->countBy('الحركة')->all(),
             'transfer_batches' => $batches,

@@ -660,6 +660,37 @@ class AsfooraTest extends TestCase
         $this->assertStringContainsString('تحويل من Mahmoud لـ متوقف', json_encode($all['rows'], JSON_UNESCAPED_UNICODE));
     }
 
+    /** Live 2026-12-04: «20 لحبيبه» then «20 كمان لسما» went to Habiba twice, and a window from Nov 1 lost both. */
+    public function test_a_transfer_goes_to_the_name_given_and_is_found_in_a_long_window(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $owner = $this->staff(['is_hitler' => true, 'name' => 'El Hawi']);
+        $parked = $this->staff(['name' => 'متوقف', 'is_admin' => false, 'is_super_admin' => false]);
+        $habiba = $this->staff(['name' => 'Habiba', 'is_admin' => false, 'is_super_admin' => false]);
+        $sama = $this->staff(['name' => 'sama', 'is_admin' => false, 'is_super_admin' => false]);
+        $this->requests(4, 'paused', $parked->id);
+        $ids = DB::table('installment_requests')->orderBy('id')->pluck('id')->all();
+        $tools = \App\Domain\Asfoora\AsfooraTools::class;
+        $this->actingAs($owner, 'filament');
+
+        // 5000+ older log rows in the window ahead of the transfers
+        $old = now()->subDays(20);
+        foreach (array_chunk(range(1, 5100), 1000) as $chunk) {
+            DB::table('activity_log')->insert(array_map(fn () => ['log_name' => 'default', 'description' => 'updated', 'event' => 'updated',
+                'subject_type' => \App\Models\InstallmentRequest::class, 'subject_id' => $ids[0], 'properties' => '{"attributes":{"notes":"x"},"old":{"notes":""}}',
+                'created_at' => $old, 'updated_at' => $old], $chunk));
+        }
+
+        $this->assertSame('Habiba', $tools::call('transfer_requests', ['ids' => [$ids[0], $ids[1]], 'to_staff' => 'Habiba'])['to'] ?? null);
+        $this->assertSame('sama', $tools::call('transfer_requests', ['ids' => [$ids[2], $ids[3]], 'to_staff' => 'لsama'])['to'] ?? null);
+        $this->assertArrayHasKey('error', $tools::call('transfer_requests', ['ids' => [$ids[0]], 'to_staff' => 'nobody']));
+        $this->assertSame(2, DB::table('installment_requests')->where('staff_id', $sama->id)->count());
+
+        $r = $tools::call('system_actions', ['from' => now()->subMonth()->toDateString(), 'kind' => 'transfer', 'to_staff' => 'sama']);
+        $this->assertSame(2, $r['received_by_staff'][0]['لسه معاه دلوقتي'] ?? null, json_encode(array_diff_key($r, ['rows' => 1]), JSON_UNESCAPED_UNICODE));
+        $this->assertNull($r['cut']);
+    }
+
     /** Live 2026-11-29: she took El Hawi, the one asking, for somebody else. */
     public function test_she_knows_who_is_asking(): void
     {
