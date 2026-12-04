@@ -132,13 +132,16 @@ class AsfooraTools
             ],
             [
                 'name' => 'change_status',
-                'description' => 'CHANGES the status of requests now, as if the owner did it from the request page: the customer gets the usual WhatsApp message of the new status, the log shows the owner. For "غيّر حالة الطلب ده لـ..." or a sheet of request numbers he wants set to a status (read it with read_sheet first). At most 500 per call.',
+                'description' => 'CHANGES the status of requests now, as if the owner did it from the request page: the customer gets the usual WhatsApp message of the new status (with the reason), the log shows the owner. For "غيّر حالة الطلب ده لـ..." or a sheet of request numbers he wants set to a status (read it with read_sheet first). A list where requests have their own status or reason («3999 الرقم غلط / 3885 مغلق») goes in ONE call as items, each request with its own words - never one reason joined for all, never a first call with a guessed reason. At most 500 per call.',
                 'parameters' => ['type' => 'object', 'properties' => [
-                    'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Request numbers.'],
+                    'items' => ['type' => 'array', 'description' => 'Each request with its own status and reason, as he wrote them. Use instead of ids/status/reason.', 'items' => ['type' => 'object', 'properties' => [
+                        'id' => ['type' => 'integer'], 'status' => ['type' => 'string', 'enum' => $statuses], 'reason' => ['type' => 'string'],
+                    ], 'required' => ['id', 'status']]],
+                    'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Request numbers (all the same status and reason).'],
                     'status' => ['type' => 'string', 'enum' => $statuses],
                     'reason' => ['type' => 'string', 'description' => 'The reason / note (the limit for موافقة, what is missing for متوقف, why for رفض).'],
                     'reason_from' => ['type' => 'string', 'enum' => ['aman', 'staff'], 'description' => 'aman = the reason is Aman\'s reply (رد أمان); staff = the showroom\'s note (default).'],
-                ], 'required' => ['ids', 'status']],
+                ]],
             ],
             [
                 'name' => 'transfer_requests',
@@ -829,12 +832,42 @@ class AsfooraTools
     private static function changeStatus(array $args): array
     {
         self::actor();
+        // Live 2026-12-02/04: «3999 الرقم غلط / 3885 مغلق» became one call with «الرقم غلط؛ الهاتف مغلق» on all three,
+        // and «7060 لعدم الرد / 7206 ائتمانية» a first call rejecting all four «لعدم الرد» - the customers hear that
+        // reason. Each request takes its own status and reason in one call.
+        if (! empty($args['items'])) {
+            $groups = [];
+            foreach ((array) $args['items'] as $it) {
+                $key = ($it['status'] ?? '').'|'.trim((string) ($it['reason'] ?? ''));
+                $groups[$key] ??= ['ids' => [], 'status' => $it['status'] ?? '', 'reason' => trim((string) ($it['reason'] ?? '')), 'reason_from' => $args['reason_from'] ?? 'staff'];
+                $groups[$key]['ids'][] = (int) ($it['id'] ?? 0);
+            }
+            $sum = ['changed' => 0, 'customers_messaged' => 0, 'already_that_status' => [], 'not_found' => [], 'failed' => [], 'changed_ids' => [], 'by_status' => []];
+            foreach ($groups as $g) {
+                $r = self::changeStatus($g);
+                foreach (['changed', 'customers_messaged'] as $k) {
+                    $sum[$k] += $r[$k];
+                }
+                foreach (['already_that_status', 'not_found', 'failed', 'changed_ids'] as $k) {
+                    $sum[$k] = array_merge($sum[$k], $r[$k]);
+                }
+                $sum['by_status'][] = $r['to'].($g['reason'] !== '' ? ' ('.$g['reason'].')' : '').': '.implode('، ', $g['ids']);
+            }
+
+            return $sum;
+        }
+        if (empty($args['ids']) || blank($args['status'] ?? null)) {
+            throw new \InvalidArgumentException('Give items (each request with its status and reason), or ids with one status.');
+        }
+        if (count(self::ids($args)) > 1 && preg_match('/[؛;]|\s\/\s/u', (string) ($args['reason'] ?? ''))) {
+            throw new \InvalidArgumentException('That reason joins several reasons for several requests - send items, each request with its own reason.');
+        }
         $status = (string) ($args['status'] ?? '');
         if (! isset(DeliveryResource::STATUS_LABELS[$status])) {
             throw new \InvalidArgumentException("Unknown status {$status}.");
         }
         $note = trim((string) ($args['reason'] ?? ''));
-        $done = $same = $missing = $failed = [];
+        $done = $same = $missing = $failed = $messaged = [];
         foreach (self::ids($args) as $id) {
             $r = InstallmentRequest::find($id);
             if (! $r) {
@@ -853,16 +886,21 @@ class AsfooraTools
                     $parts = is_array($parts) ? $parts : (filled($parts) ? ['staff' => (string) $parts] : []);
                     $r->checks_report = array_merge($parts, [($args['reason_from'] ?? 'staff') === 'aman' ? 'aman' : 'staff' => $note]);
                 }
+                $moved = $r->status !== $status;
                 $r->status = $status;
                 $r->save();
                 $done[] = $id;
+                if ($moved) {
+                    $messaged[] = $id;
+                }
             } catch (\Throwable $e) {
                 report($e);
                 $failed[] = $id;
             }
         }
 
-        return ['changed' => count($done), 'to' => DeliveryResource::STATUS_LABELS[$status], 'customers_messaged' => in_array($status, \App\Observers\InstallmentRequestObserver::NOTIFIABLE_STATUSES, true) ? count($done) : 0,
+        return ['changed' => count($done), 'to' => DeliveryResource::STATUS_LABELS[$status], 'customers_messaged' => in_array($status, \App\Observers\InstallmentRequestObserver::NOTIFIABLE_STATUSES, true) ? count($messaged) : 0,
+            'note_only' => array_values(array_diff($done, $messaged)),
             'already_that_status' => $same, 'not_found' => $missing, 'failed' => $failed, 'changed_ids' => array_slice($done, 0, 50)];
     }
 
@@ -1253,7 +1291,7 @@ class AsfooraTools
             ->when($staff !== null, fn ($q) => $q->whereIn('u.staff_id', $staff ?: [0]))
             ->when(filled($args['status'] ?? null), fn ($q) => $q->where('u.status', $args['status']))
             ->orderBy('u.id')
-            ->limit(1000)
+            ->limit(10000)
             ->get(['u.installment_request_id', 'r.applicant_name', 's.name as staff', 'u.status', 'u.aman_ref', 'u.message', 'u.created_at', 'u.finished_at']);
 
         $label = fn ($s) => self::UPLOAD_STATUS[$s] ?? $s;
@@ -1352,8 +1390,10 @@ class AsfooraTools
         if ($types !== []) {
             $logs = DB::table('activity_log')->whereIn('subject_type', $types)->whereBetween('created_at', [$from, $to])
                 ->when($by !== null, fn ($q) => $q->whereIn('causer_id', $by ?: [0]))
-                ->orderBy('created_at')->orderBy('id')->limit(3000)
+                ->orderBy('created_at')->orderBy('id')->limit(20000)
                 ->get(['subject_type', 'subject_id', 'causer_id', 'event', 'properties', 'created_at']);
+            // a cut list must say so: «ماحدش عدّل» from a window read halfway is a lie (Live 2026-12-04, system_actions)
+            $cut = $logs->count() === 20000 ? 'Only the first 20000 log rows of this window were read: the counts are partial - ask for a shorter window, never say something did not happen.' : null;
             foreach ($logs as $log) {
                 [, $label, $item] = self::SHOWROOM[$log->subject_type];
                 $p = json_decode((string) $log->properties, true) ?: [];
@@ -1396,6 +1436,7 @@ class AsfooraTools
             'per_employee' => collect($per)->map(fn ($sections, $who) => ['الموظف' => $who, 'الإجمالي' => array_sum($sections), 'حسب القسم' => $sections])->values()->all(),
             'rows' => array_slice($rows, 0, 300),
             'note' => count($rows) > 300 ? 'Only the first 300 rows are listed; the counts cover all.' : null,
+            'cut' => $cut ?? null,
         ];
     }
 

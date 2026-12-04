@@ -660,6 +660,35 @@ class AsfooraTest extends TestCase
         $this->assertStringContainsString('تحويل من Mahmoud لـ متوقف', json_encode($all['rows'], JSON_UNESCAPED_UNICODE));
     }
 
+    /** Live 2026-12-02/04: «3999 الرقم غلط / 3885 مغلق» got one joined reason on all; each request keeps its own now. */
+    public function test_each_request_gets_its_own_status_and_reason(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $owner = $this->staff(['is_hitler' => true, 'name' => 'El Hawi']);
+        $this->requests(3, 'pending');
+        $ids = DB::table('installment_requests')->orderBy('id')->pluck('id')->all();
+        $tools = \App\Domain\Asfoora\AsfooraTools::class;
+        $this->actingAs($owner, 'filament');
+
+        $this->assertArrayHasKey('error', $tools::call('change_status', ['ids' => $ids, 'status' => 'canceled', 'reason' => 'الرقم غلط؛ الهاتف مغلق']));
+        $this->assertSame(3, DB::table('installment_requests')->where('status', 'pending')->count());
+
+        $r = $tools::call('change_status', ['items' => [
+            ['id' => $ids[0], 'status' => 'canceled', 'reason' => 'الرقم غلط'],
+            ['id' => $ids[1], 'status' => 'canceled', 'reason' => 'الهاتف مغلق'],
+            ['id' => $ids[2], 'status' => 'rejected', 'reason' => 'حالة ائتمانية'],
+        ]]);
+        $this->assertSame(3, $r['changed'] ?? null, json_encode($r, JSON_UNESCAPED_UNICODE));
+        $got = \App\Models\InstallmentRequest::whereIn('id', $ids)->orderBy('id')->get();
+        $this->assertSame(['canceled', 'canceled', 'rejected'], $got->pluck('status')->all());
+        $this->assertSame(['الرقم غلط', 'الهاتف مغلق', 'حالة ائتمانية'], $got->map(fn ($x) => $x->checks_report['staff'] ?? null)->all());
+
+        // a reason fixed on a request already in that status: noted, the customer is not messaged again
+        $again = $tools::call('change_status', ['ids' => [$ids[2]], 'status' => 'rejected', 'reason' => 'رفض ائتماني']);
+        $this->assertSame(0, $again['customers_messaged']);
+        $this->assertSame([$ids[2]], $again['note_only']);
+    }
+
     /** Live 2026-12-04: «20 لحبيبه» then «20 كمان لسما» went to Habiba twice, and a window from Nov 1 lost both. */
     public function test_a_transfer_goes_to_the_name_given_and_is_found_in_a_long_window(): void
     {

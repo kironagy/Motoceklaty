@@ -97,7 +97,7 @@ class AsfooraAgent
             for ($round = 0; $round < self::MAX_ROUNDS; $round++) {
                 // Live 2026-11-26: one question looped to 300k tokens - past the budget she answers with what she has
                 $last = $round === self::MAX_ROUNDS - 1 || $tokens > self::TOKEN_BUDGET;
-                $response = $this->ai->chat(new AiRequest(
+                $response = $this->retrying(fn () => $this->ai->chat(new AiRequest(
                     purpose: 'asfoora',
                     label: 'asfoora',
                     system: $this->system($asker, $chatRow?->whatsapp_jid),
@@ -110,7 +110,7 @@ class AsfooraAgent
                     maxOutputTokens: 16000,
                     thinkingLevel: 'low',
                     timeoutSeconds: 90,
-                ));
+                )));
                 $tokens += (int) ($response->usage['total_tokens'] ?? 0);
                 $text = trim(implode('', $response->textParts));
 
@@ -189,6 +189,26 @@ class AsfooraAgent
     }
 
     /** his photos (not PDFs) as images for her, at most 6, each under 6 MB */
+    /**
+     * Live 2026-12-01..04: six answers were «حصلت مشكلة» because every Bormaa key was busy that minute
+     * («has no available key» - the customers' bot fills the per-minute limit) or one 401 parked a key.
+     * Nobody is waiting on a customer here: a busy minute is waited out (3 tries, 15 s apart).
+     */
+    private function retrying(\Closure $call)
+    {
+        for ($try = 1; ; $try++) {
+            try {
+                return $call();
+            } catch (\App\Agent\Providers\AiProviderException $e) {
+                if (! $e->retryable || $try >= 3) {
+                    throw $e;
+                }
+                \Illuminate\Support\Facades\Log::warning('asfoora: AI busy, trying again', ['try' => $try, 'error' => $e->getMessage()]);
+                sleep(app()->runningUnitTests() ? 0 : 15);
+            }
+        }
+    }
+
     private static function imageParts(AsfooraMessage $m): array
     {
         $parts = [];

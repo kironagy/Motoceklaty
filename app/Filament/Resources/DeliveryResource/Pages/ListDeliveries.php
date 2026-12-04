@@ -186,7 +186,9 @@ protected function getDeletedRequestsCount(): int
      */
     public function getDefaultActiveTab(): string|int|null
     {
-        return 'normal';
+        // Owner 2026-12-01: «ام يونس طلبات الشهر اللي فات مبقتش تظهرلها» - all 122 of her November
+        // requests came from her bot, and the page opened on «الطلبات الأساسية» (typed by hand only)
+        return 'real';
     }
 
     /**
