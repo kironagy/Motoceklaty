@@ -275,6 +275,11 @@ public static function form(Form $form): Form
                     ->label('سعر العرض')
                     ->money('EGP')
                     ->visible(fn($record) => $record && $record->type === 'offer'),
+
+                // owner 2026-12-05: «اعمل الزرار اللي بيقفل المكنه» - off hides it from new requests and the bots,
+                // its old requests stay (deleting a model takes its requests with it)
+                Tables\Columns\ToggleColumn::make('is_active')
+                    ->label('شغالة'),
             ])
             ->filters([])
             ->actions([
@@ -282,6 +287,19 @@ public static function form(Form $form): Form
                 Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
+                Tables\Actions\BulkAction::make('switchOff')
+                    ->label('إيقاف')
+                    ->icon('heroicon-o-pause-circle')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->action(fn (\Illuminate\Support\Collection $records) => $records->each->update(['is_active' => false]))
+                    ->deselectRecordsAfterCompletion(),
+                Tables\Actions\BulkAction::make('switchOn')
+                    ->label('تشغيل')
+                    ->icon('heroicon-o-play-circle')
+                    ->color('success')
+                    ->action(fn (\Illuminate\Support\Collection $records) => $records->each->update(['is_active' => true]))
+                    ->deselectRecordsAfterCompletion(),
                 Tables\Actions\DeleteBulkAction::make(),
             ]);
     }
