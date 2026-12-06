@@ -168,18 +168,44 @@ class AsfooraWhatsapp
                     return;
                 }
                 $answer = app(AsfooraAgent::class)->start($chat, mb_substr('🎙️ '.$heard.$about, 0, self::MAX_QUESTION), $meta);
-                self::answer($answer->id, $staff->id, $botId, $jid, $quote);
+                \App\Jobs\AnswerAsfooraOnWhatsapp::dispatch($answer->id, $staff->id, $botId, $jid, $quote);
             });
 
             return 'asked';
         }
 
+        // Live 2026-12-06: «؟؟» and «لسه برضو» while a big answer was being made each started the whole
+        // question again (and starved the customers' bot of AI keys). A nudge is answered with where it stands.
+        if ($about === '' && $files === [] && ($busy = self::busyWith($chat, $text))) {
+            self::send($botId, $jid, $busy, $quote, 'asf_busy_'.md5((string) $quote));
+
+            return 'busy';
+        }
+
         $question = trim(($text !== '' ? $text : ($about !== '' ? 'رد على الرسالة دي' : 'أيوه؟')).$about);
         $answer = app(AsfooraAgent::class)->start($chat, mb_substr($question, 0, self::MAX_QUESTION), $meta);
-        // the answer can take minutes: made after the worker has its response (FPM finishes it first)
-        app()->terminating(fn () => self::answer($answer->id, $staff->id, $botId, $jid, $quote));
+        // the answer can take minutes: made by its own queue worker
+        \App\Jobs\AnswerAsfooraOnWhatsapp::dispatch($answer->id, $staff->id, $botId, $jid, $quote);
 
         return 'asked';
+    }
+
+    /** «؟؟»، «لسه؟»، «فينك» while an answer in this chat is still being made: what to tell him, or null */
+    public static function busyWith(AsfooraChat $chat, string $text): ?string
+    {
+        $nudge = trim(preg_replace('/[\s\x{061F}?!.ـ]+/u', ' ', $text));
+        if (mb_strlen($nudge) > 20 || ($nudge !== '' && ! preg_match('/^(لسه|لسا|فين|فينك|ها|هاه|ايه|إيه|يا ?عصفور[هة]|عصفور[هة]|برضو|برضه|بردو|خلصت|خلصتي|كده|\s)+$/u', $nudge))) {
+            return null;
+        }
+        $pending = $chat->messages()->where('role', 'assistant')->where('created_at', '>', now()->subMinutes(AsfooraAgent::PENDING_MINUTES))
+            ->latest('id')->get()->first(fn ($m) => $m->meta['pending'] ?? false);
+        if (! $pending) {
+            return null;
+        }
+        $asked = $chat->messages()->where('role', 'user')->where('id', '<', $pending->id)->latest('id')->value('content');
+        $minutes = max(1, (int) $pending->created_at->diffInMinutes(now()));
+
+        return "لسه شغالة على سؤالك «".mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $asked)), 0, 60)."» من {$minutes} دقيقة، أول ما يخلص هبعتهولك هنا.";
     }
 
     /** «نفّذ» / «الغي» on her latest prepared change; null = the message is not that */
@@ -320,7 +346,7 @@ class AsfooraWhatsapp
         self::send($botId, $jid, $text, null, $clientId);
     }
 
-    private static function send(int $botId, string $jid, string $text, ?string $quote, string $clientId): void
+    public static function send(int $botId, string $jid, string $text, ?string $quote, string $clientId): void
     {
         // instant: her number talks to the owners only, so the customer pacing does not apply
         self::post('/send-message', ['bot_id' => (string) $botId, 'jid' => $jid, 'message' => $text, 'quoted_message' => $quote, 'client_id' => $clientId, 'instant' => true]);

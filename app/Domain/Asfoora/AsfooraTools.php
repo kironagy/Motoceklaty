@@ -590,13 +590,15 @@ class AsfooraTools
         }
         $keys = array_keys($reasons);
 
-        foreach (array_chunk($keys, 40) as $chunk) {
+        // Live 2026-12-06: 1652 rejected requests took 15 min at 40 a call (and held the AI keys the
+        // customers' bot needs) - 80 different reasons go in a call.
+        foreach (array_chunk($keys, 80) as $chunk) {
             $lines = implode("\n", array_map(fn ($k) => array_search($k, $keys, true).' | '.$reasons[$k]['status'].' | أمان: '.$reasons[$k]['aman'].' | الموظف: '.$reasons[$k]['staff'], $chunk));
             try {
                 $response = $ai->chat(new \App\Agent\Providers\AiRequest(
                     purpose: 'asfoora', label: 'asfoora-sort', system: $system,
                     contents: [['role' => 'user', 'parts' => [['type' => 'text', 'text' => "كل سطر رقمه (k) وبعده سبب أمان وملاحظة الموظف:\n".$lines]]]],
-                    toolMode: 'none', temperature: 0.0, maxOutputTokens: 4000, thinkingLevel: 'low', timeoutSeconds: 120,
+                    toolMode: 'none', temperature: 0.0, maxOutputTokens: 8000, thinkingLevel: 'low', timeoutSeconds: 120,
                     responseSchema: ['type' => 'object', 'properties' => ['items' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
                         'k' => ['type' => 'integer'], 'group' => ['type' => 'string', 'enum' => $titles], 'note' => ['type' => 'string'],
                     ], 'required' => ['k', 'group', 'note']]]], 'required' => ['items']],

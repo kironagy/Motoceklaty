@@ -191,8 +191,15 @@ class SendOwnerWhatsapp implements ShouldQueue
             $temp = \App\Domain\Asfoora\AsfooraExcel::write($message, '');
             $name = \App\Domain\Asfoora\AsfooraExcel::filename($message);
             $path = self::REPORTS_DIR.'/'.\Illuminate\Support\Str::random(32).'.xlsx';
-            $disk->put($path, file_get_contents($temp));
+            // Live 2026-12-06: the folder was root's (the scheduler made it) - the site could not write the
+            // file, and WhatsApp got a link to nothing. A file that is not there is not sent.
+            $saved = $disk->put($path, file_get_contents($temp));
             @unlink($temp);
+            if (! $saved || ! $disk->exists($path)) {
+                \Illuminate\Support\Facades\Log::error('Asfoora Excel not saved', ['path' => $disk->path($path)]);
+
+                return null;
+            }
         } catch (\Throwable $e) {
             report($e);
 

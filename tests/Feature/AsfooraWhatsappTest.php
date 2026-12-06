@@ -261,4 +261,30 @@ class AsfooraWhatsappTest extends TestCase
         // the system writing to a customer never picks her number
         $this->assertNull(DirectWhatsapp::conversation('201011111111'));
     }
+
+    public function test_a_nudge_while_an_answer_is_being_made_is_told_where_it_stands_and_starts_nothing(): void
+    {
+        $chat = AsfooraChat::create(['staff_id' => $this->owner->id, 'whatsapp_jid' => self::GROUP, 'whatsapp_bot_id' => $this->bot->id]);
+        $chat->messages()->create(['role' => 'user', 'content' => 'فصلي حالات المرفوض من نوفمبر']);
+        $chat->messages()->create(['role' => 'assistant', 'content' => '', 'meta' => ['pending' => true]]);
+        $fake = new FakeAiProvider();
+        $this->app->instance(AiProvider::class, $fake);
+
+        $this->mention(['text' => '@99887766 لسه برضو ؟؟', 'quoted' => null])->assertJson(['result' => 'busy']);
+
+        $this->assertSame(2, $chat->messages()->count());
+        $this->assertSame([], $fake->requests());
+        $sent = collect($this->sent())->firstWhere(fn ($x) => str_contains($x[0], 'send-message'));
+        $this->assertStringContainsString('لسه شغالة على سؤالك «فصلي حالات المرفوض من نوفمبر»', $sent[1]['message']);
+
+        // a real question is asked as usual
+        $this->assertNull(\App\Domain\Asfoora\AsfooraWhatsapp::busyWith($chat, 'وكمان هاتلي طلبات حبيبة'));
+    }
+
+    public function test_her_whatsapp_answers_go_to_their_own_queue(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->mention()->assertJson(['result' => 'asked']);
+        \Illuminate\Support\Facades\Queue::assertPushedOn('asfoora', \App\Jobs\AnswerAsfooraOnWhatsapp::class);
+    }
 }
