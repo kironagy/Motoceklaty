@@ -1965,6 +1965,7 @@ Forms\Components\Section::make('الملاحظات')
                                 'edited' => 'تم التعديل',
                                 'transferred' => 'رد ادارة',
                                 'delivered' => 'استلم المكنة',
+                                'delivered_elsewhere' => 'استلم من برا',
                                 'canceled' => 'الطلب ملغي',
                             ]))
                             ->default('new_request')
@@ -2041,6 +2042,8 @@ Forms\Components\Section::make('الملاحظات')
         'edited' => 'تم التعديل',
         'transferred' => 'رد ادارة',
         'delivered' => 'استلم المكنة',
+        // Owner 2026-12-07
+        'delivered_elsewhere' => 'استلم من برا',
         'canceled' => 'الطلب ملغي',
     ];
 
@@ -2056,6 +2059,7 @@ Forms\Components\Section::make('الملاحظات')
         'edited' => 'info',
         'transferred' => 'info',
         'delivered' => 'success',
+        'delivered_elsewhere' => 'gray',
         'canceled' => 'danger',
     ];
 

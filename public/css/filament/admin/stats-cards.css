@@ -211,6 +211,7 @@
 .requests-status-card-transferred  { --c: #a855f7; --c2: #f0abfc; }
 .requests-status-card-delivered    { --c: #10b981; --c2: #2dd4bf; }
 .requests-status-card-canceled     { --c: #e11d48; --c2: #f472b6; }
+.requests-status-card-delivered-elsewhere { --c: #64748b; --c2: #94a3b8; }
 
 /* ---------- motion ---------- */
 @keyframes mg-fly-in {

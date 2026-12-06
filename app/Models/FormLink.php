@@ -105,7 +105,7 @@ class FormLink extends Model
 
         $status = InstallmentRequest::whereKey($this->installment_request_id)->value('status');
 
-        return $status !== null && ! in_array($status, ['delivered', 'canceled'], true);
+        return $status !== null && ! in_array($status, ['delivered', 'delivered_elsewhere', 'canceled'], true);
     }
 
     /** @return array<string, mixed> field key => saved value */

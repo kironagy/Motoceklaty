@@ -31,6 +31,7 @@ class CustomerRequestStatus
         'rejected' => ['اترفض', null],
         'delivered' => ['استلم المكنة', null],
         'canceled' => ['اتلغى', null],
+        'delivered_elsewhere' => ['اتقفل', null],
     ];
 
     public function __construct(private readonly InstallmentCalculator $calculator)

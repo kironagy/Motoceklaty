@@ -29,7 +29,7 @@ class SiteDefaults
                 'statuses' => ['new' => 'في انتظار المراجعة', 'new_request' => 'تم استلام الطلب', 'pending' => 'قيد المراجعة',
                     'work_check' => 'جارٍ استكمال الاستعلام', 'approved' => 'تمت الموافقة', 'rejected' => 'لم تتم الموافقة',
                     'paused' => 'الطلب متوقف مؤقتاً — تواصل معنا', 'transferred' => 'قيد مراجعة الإدارة', 'edited' => 'قيد المراجعة',
-                    'delivered' => 'تم الاستلام', 'canceled' => 'الطلب ملغي'],
+                    'delivered' => 'تم الاستلام', 'delivered_elsewhere' => 'الطلب مقفول', 'canceled' => 'الطلب ملغي'],
             ],
             'general' => static::general(),
             'home' => static::home(),

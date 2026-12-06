@@ -61,6 +61,7 @@
         'edited'      => 'تم التعديل',
         'transferred' => 'محول',
         'delivered'   => 'استلم المكنة',
+        'delivered_elsewhere' => 'استلم من برا',
         'canceled'    => 'الطلب ملغي',
     ];
 

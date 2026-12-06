@@ -76,6 +76,7 @@ class RequestsStatusOverview extends BaseWidget
         $transferred = $counts['transferred'] ?? 0;
         $delivered = $counts['delivered'] ?? 0;
         $canceled = $counts['canceled'] ?? 0;
+        $elsewhere = $counts['delivered_elsewhere'] ?? 0;
 
         return [
             $this->card('إجمالي الطلبات', $total, 'كل الطلبات من غير الفيك', 'heroicon-o-clipboard-document-list', 'total', [2, 5, 8, 6, 12, 10, 15], []),
@@ -95,6 +96,7 @@ class RequestsStatusOverview extends BaseWidget
             $this->card('استلم المكنة', $delivered, 'طلبات تم تسليمها', 'heroicon-o-truck', 'delivered', null, ['delivered']),
 
             $this->card('الطلب ملغي', $canceled, 'طلبات تم إلغاؤها', 'heroicon-o-trash', 'canceled', null, ['canceled']),
+            $this->card('استلم من برا', $elsewhere, 'عملاء استلموا من مكان تاني', 'heroicon-o-arrow-top-right-on-square', 'delivered-elsewhere', null, ['delivered_elsewhere']),
         ];
     }
 
