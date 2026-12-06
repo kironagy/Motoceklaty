@@ -237,8 +237,10 @@ class AsfooraAgent
         $line = fn (string $label, $list) => $list ? "\n  - {$label} ".count((array) $list).': '.$ids($list) : '';
 
         return match ($tool) {
-            'change_status' => '- تغيير حالة: اتغير '.(int) ($r['changed'] ?? 0).' طلب، ووصل واتساب لـ '.(int) ($r['customers_messaged'] ?? 0).' عميل'
+            'change_status' => '- تغيير حالة: اتغيرت حالة '.count((array) ($r['status_changed'] ?? [])).' طلب، ووصل رسالة واتساب لـ '.(int) ($r['customers_messaged'] ?? 0).' عميل'
                 .(! empty($r['by_status']) ? "\n  - ".implode("\n  - ", (array) $r['by_status']) : (! empty($r['changed_ids']) ? ': '.$ids($r['changed_ids']) : ''))
+                .$line('اتحدّث السبب بس (كانوا على نفس الحالة أصلاً، فالعميل ما بيوصلوش رسالة)', $r['reason_only'] ?? [])
+                .$line('اتغيرت حالتهم بس مالهمش محادثة واتساب فما وصلهمش رسالة', $r['no_whatsapp_chat'] ?? [])
                 .$line('كانوا أصلاً على الحالة دي', $r['already_that_status'] ?? []).$line('مش موجودين', $r['not_found'] ?? []).$line('فشلوا', $r['failed'] ?? []),
             'transfer_requests' => '- تحويل: اتحوّل '.(int) ($r['moved'] ?? 0).' طلب لـ '.($r['to'] ?? '؟')
                 .(! empty($r['moved_from']) ? ' (من: '.collect($r['moved_from'])->map(fn ($n, $who) => "{$who} {$n}")->implode('، ').')' : '')

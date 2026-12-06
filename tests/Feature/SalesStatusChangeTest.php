@@ -76,4 +76,29 @@ class SalesStatusChangeTest extends TestCase
         $this->assertTrue(EditDelivery::maySetStatus($request, 'canceled'));
         $this->assertFalse(EditDelivery::maySetStatus($request, 'rejected'));
     }
+
+    public function test_the_form_opens_on_the_request_s_own_status(): void
+    {
+        $staff = Staff::create(['name' => 'S', 'email' => uniqid().'@x.com', 'password' => 'secret']);
+        $this->actingAs($staff, 'filament');
+        $request = $this->request($staff, 'new_request');
+        $request->forceFill(['status' => 'new_request', 'checks_report' => ['aman' => 'برجاء ارسال العنوان']])->saveQuietly();
+
+        $page = Livewire::test(EditDelivery::class, ['record' => $request->id]);
+        $this->assertSame('new_request', $page->get('data.status'));
+        $request->forceFill(['status' => 'paused'])->saveQuietly();
+        $this->assertSame('paused', Livewire::test(EditDelivery::class, ['record' => $request->id])->get('data.status'));
+    }
+
+    public function test_cancelling_keeps_the_reason_already_written(): void
+    {
+        $staff = Staff::create(['name' => 'S', 'email' => uniqid().'@x.com', 'password' => 'secret']);
+        $this->actingAs($staff, 'filament');
+        $request = $this->request($staff, 'new_request');
+        $request->forceFill(['status' => 'new_request', 'request_type' => 'bot', 'checks_report' => ['aman' => 'برجاء ارسال العنوان']])->saveQuietly();
+
+        Livewire::test(EditDelivery::class, ['record' => $request->id])->fillForm(['status' => 'canceled'])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame('canceled', $request->refresh()->status);
+    }
 }

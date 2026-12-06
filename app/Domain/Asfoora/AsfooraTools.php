@@ -861,13 +861,14 @@ class AsfooraTools
                 $groups[$key] ??= ['ids' => [], 'status' => $it['status'] ?? '', 'reason' => trim((string) ($it['reason'] ?? '')), 'reason_from' => $from];
                 $groups[$key]['ids'][] = (int) ($it['id'] ?? 0);
             }
-            $sum = ['changed' => 0, 'customers_messaged' => 0, 'already_that_status' => [], 'not_found' => [], 'failed' => [], 'changed_ids' => [], 'by_status' => []];
+            $sum = ['changed' => 0, 'customers_messaged' => 0, 'already_that_status' => [], 'not_found' => [], 'failed' => [], 'changed_ids' => [], 'by_status' => [],
+                'status_changed' => [], 'reason_only' => [], 'no_whatsapp_chat' => []];
             foreach ($groups as $g) {
                 $r = self::changeStatus($g);
                 foreach (['changed', 'customers_messaged'] as $k) {
                     $sum[$k] += $r[$k];
                 }
-                foreach (['already_that_status', 'not_found', 'failed', 'changed_ids'] as $k) {
+                foreach (['already_that_status', 'not_found', 'failed', 'changed_ids', 'status_changed', 'reason_only', 'no_whatsapp_chat'] as $k) {
                     $sum[$k] = array_merge($sum[$k], $r[$k]);
                 }
                 $sum['by_status'][] = $r['to'].($g['reason'] !== '' ? ' ('.$g['reason'].')' : '').': '.implode('، ', $g['ids']);
@@ -918,7 +919,16 @@ class AsfooraTools
             }
         }
 
-        return ['changed' => count($done), 'to' => DeliveryResource::STATUS_LABELS[$status], 'customers_messaged' => in_array($status, \App\Observers\InstallmentRequestObserver::NOTIFIABLE_STATUSES, true) ? count($messaged) : 0,
+        // Live 2026-12-06: «اتغير 6 طلب، وصل واتساب لـ 0» - they were approved already (only the limit was
+        // written) and four have no WhatsApp chat. What moved, what only got its reason, and who can't
+        // be messaged are told apart.
+        $notifiable = in_array($status, \App\Observers\InstallmentRequestObserver::NOTIFIABLE_STATUSES, true);
+        $withChat = $messaged === [] ? [] : InstallmentRequest::whereIn('id', $messaged)->whereNotNull('whatsapp_conversation_id')->pluck('id')->map(fn ($i) => (int) $i)->all();
+
+        return ['changed' => count($done), 'to' => DeliveryResource::STATUS_LABELS[$status], 'customers_messaged' => $notifiable ? count($withChat) : 0,
+            'status_changed' => $messaged,
+            'reason_only' => array_values(array_diff($done, $messaged)),
+            'no_whatsapp_chat' => $notifiable ? array_values(array_diff($messaged, $withChat)) : [],
             'note_only' => array_values(array_diff($done, $messaged)),
             'already_that_status' => $same, 'not_found' => $missing, 'failed' => $failed, 'changed_ids' => array_slice($done, 0, 50)];
     }

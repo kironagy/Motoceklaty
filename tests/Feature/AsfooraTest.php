@@ -751,7 +751,9 @@ class AsfooraTest extends TestCase
 
         $r = $tools::call('change_status', ['ids' => [$ids[0], $ids[1], 999999], 'status' => 'approved', 'reason' => 'ليمت 40000', 'reason_from' => 'aman']);
         $this->assertSame(2, $r['changed'] ?? null, json_encode($r, JSON_UNESCAPED_UNICODE));
-        $this->assertSame(2, $r['customers_messaged']);
+        // no WhatsApp chat on these requests: their status moved, but no message can reach them (live 2026-12-06)
+        $this->assertSame(0, $r['customers_messaged']);
+        $this->assertSame([$ids[0], $ids[1]], $r['no_whatsapp_chat']);
         $this->assertSame([999999], $r['not_found']);
         $first = \App\Models\InstallmentRequest::find($ids[0]);
         $this->assertSame('approved', $first->status);

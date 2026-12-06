@@ -140,7 +140,8 @@ class AsfooraOnDemandTest extends TestCase
         $answer = app(AsfooraAgent::class)->answer($chat, 'حدثلي الحالات دي');
 
         $this->assertStringContainsString('🧾 اللي اتنفذ فعلاً', $answer->content);
-        $this->assertStringContainsString('اتغير 2 طلب', $answer->content);
+        $this->assertStringContainsString('اتغيرت حالة 2 طلب', $answer->content);
+        $this->assertStringContainsString('مالهمش محادثة واتساب فما وصلهمش رسالة 2', $answer->content);
         $this->assertStringContainsString('كانوا أصلاً على الحالة دي 1: #'.$ids[2], $answer->content);
         $this->assertStringContainsString('مش موجودين 1: #999999', $answer->content);
         // an Aman sheet's reason is Aman's, not the showroom's note
@@ -185,5 +186,19 @@ class AsfooraOnDemandTest extends TestCase
     public function test_a_long_whatsapp_sheet_is_not_cut(): void
     {
         $this->assertGreaterThanOrEqual(15000, \App\Domain\Asfoora\AsfooraWhatsapp::MAX_QUESTION);
+    }
+
+    public function test_a_reason_written_on_a_request_already_in_that_status_is_told_as_such(): void
+    {
+        $owner = $this->staff(['is_hitler' => true, 'is_admin' => true, 'is_super_admin' => true]);
+        $ids = $this->requests(1, 'approved', $owner->id);
+        $this->actingAs($owner, 'filament');
+
+        $r = AsfooraTools::call('change_status', ['items' => [['id' => $ids[0], 'status' => 'approved', 'reason' => 'موافقة بحد 40000', 'reason_from' => 'aman']]]);
+
+        $this->assertSame([], $r['status_changed']);
+        $this->assertSame([$ids[0]], $r['reason_only']);
+        $this->assertSame(0, $r['customers_messaged']);
+        $this->assertStringContainsString('اتحدّث السبب بس (كانوا على نفس الحالة أصلاً، فالعميل ما بيوصلوش رسالة) 1: #'.$ids[0], AsfooraAgent::receipt('change_status', $r));
     }
 }
