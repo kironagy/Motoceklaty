@@ -1943,11 +1943,17 @@ Forms\Components\Section::make('الملاحظات')
                     $isAdmin = $user instanceof Staff && $user->is_admin;
                     // Owner 2026-11-26: a new bot request waits «متوقف»; any employee makes it «طلب جديد» when done.
                     $release = fn ($record) => ! $isAdmin && (bool) $record?->isBotIntakeHold();
+                    // Owner 2026-12-06: «السيلز يقدر يغير حاله الطلب بتاعته لطلب ملغي وطلب جديد بس» -
+                    // on his own request, with the reason the customer hears when he cancels it.
+                    $sales = fn ($record) => ! $isAdmin && $record && $user && (int) $record->staff_id === (int) $user->id;
+                    $salesCancel = fn (Forms\Get $get, $record) => $sales($record) && $get('status') === 'canceled';
 
                     return [
                         Forms\Components\Select::make('status')
                             ->label('حالة الطلب')
-                            ->options(fn ($record) => $release($record) ? ['paused' => 'متوقف', 'new_request' => 'طلب جديد'] : [
+                            ->options(fn ($record) => $release($record) ? ['paused' => 'متوقف', 'new_request' => 'طلب جديد'] : ($sales($record)
+                                ? array_unique([(string) $record->status => static::STATUS_LABELS[$record->status] ?? (string) $record->status, 'new_request' => 'طلب جديد', 'canceled' => 'الطلب ملغي'])
+                                : [
                                 'new' => 'انتظار',
                                 'new_request' => 'طلب جديد',
                                 'pending' => 'تحت الاستعلام',
@@ -1960,12 +1966,12 @@ Forms\Components\Section::make('الملاحظات')
                                 'transferred' => 'رد ادارة',
                                 'delivered' => 'استلم المكنة',
                                 'canceled' => 'الطلب ملغي',
-                            ])
+                            ]))
                             ->default('new_request')
                             ->live()
                             ->helperText(fn ($record) => $record?->isBotIntakeHold() ? 'طلب بوت جديد: راجعه، ولما يبقى تمام خلّيه «طلب جديد».' : null)
-                            ->disabled(fn ($record) => ! $isAdmin && ! $release($record))
-                            ->dehydrated(fn ($record) => $isAdmin || $release($record)),
+                            ->disabled(fn ($record) => ! $isAdmin && ! $release($record) && ! $sales($record))
+                            ->dehydrated(fn ($record) => $isAdmin || $release($record) || $sales($record)),
 
                         // Paused bot requests: what the customer must do. The
                         // bot messages him and waits for exactly this.
@@ -1981,8 +1987,10 @@ Forms\Components\Section::make('الملاحظات')
                         Forms\Components\Textarea::make('checks_report')
                             ->label('السبب')
                             ->rows(3)
-                            ->disabled(!$isAdmin)
-                            ->dehydrated($isAdmin),
+                            ->helperText(fn (Forms\Get $get, $record) => $salesCancel($get, $record) ? 'العميل هيوصله إن طلبه اتلغى بالسبب ده، ومش هيقدر يقدّم تاني معانا.' : null)
+                            ->required(fn (Forms\Get $get, $record) => $salesCancel($get, $record))
+                            ->disabled(fn (Forms\Get $get, $record) => ! $isAdmin && ! $salesCancel($get, $record))
+                            ->dehydrated(fn (Forms\Get $get, $record) => $isAdmin || $salesCancel($get, $record)),
 
                         Forms\Components\View::make('filament.custom.request-activity-timeline')
                             ->label('سجل تعديلات الطلب')

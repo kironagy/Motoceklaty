@@ -155,14 +155,26 @@ class EditDelivery extends EditRecord
         return $data;
     }
 
+    /**
+     * Status is the admins' - except a new bot request an employee makes «طلب جديد» (owner 2026-11-26),
+     * and an employee's own request he cancels or makes «طلب جديد» (owner 2026-12-06).
+     */
+    public static function maySetStatus(\App\Models\InstallmentRequest $record, string $status): bool
+    {
+        $actor = \App\Models\InstallmentRequest::currentActor();
+
+        return (bool) $actor?->is_admin
+            || ($record->isBotIntakeHold() && $status === 'new_request')
+            || ($actor && (int) $record->staff_id === (int) $actor->id && in_array($status, ['new_request', 'canceled'], true));
+    }
+
     protected function mutateFormDataBeforeSave(array $data): array
     {
         $user = Auth::user();
         $record = $this->record;
 
         // Status is the admins' - except a new bot request an employee makes «طلب جديد» (owner 2026-11-26).
-        if (array_key_exists('status', $data) && ! \App\Models\InstallmentRequest::currentActor()?->is_admin
-            && ! ($record->isBotIntakeHold() && $data['status'] === 'new_request')) {
+        if (array_key_exists('status', $data) && ! self::maySetStatus($record, (string) $data['status'])) {
             $data['status'] = $record->status;
         }
 
@@ -380,7 +392,7 @@ class EditDelivery extends EditRecord
         $newReason = $new['checks_report'] ?? $this->record->checks_report;
 
         // Status is the admins' - except a new bot request an employee makes «طلب جديد» (owner 2026-11-26).
-        if (! \App\Models\InstallmentRequest::currentActor()?->is_admin && ! ($this->record->isBotIntakeHold() && $newStatus === 'new_request')) {
+        if (! self::maySetStatus($this->record, (string) $newStatus)) {
             $newStatus = $old['status'] ?? $this->record->status;
         }
 

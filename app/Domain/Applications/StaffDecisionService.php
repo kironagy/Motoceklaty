@@ -262,8 +262,10 @@ class StaffDecisionService
                     .'ده قرار نهائي من جهة التمويل ومفيش خطوات تانية على الطلب ده.'
                 : "للأسف {$to}، جهة التمويل ما وافقتش على طلب التقسيط رقم #{$request->id}"
                     .($reason !== '' ? ".\nالسبب: {$reason}" : '').".\nلو عندك أي سؤال أنا موجود معاك.",
+            // Owner 2026-12-06: a request the showroom cancels is the end - he hears why, and that he
+            // can't apply with us again (the bot sends him no new link: SendApplicationLinkTool).
             'canceled' => "{$to}، طلب التقسيط رقم #{$request->id} اتلغى"
-                .($reason !== '' ? ".\nالسبب: {$reason}" : '').".\nلو حابب تبدأ طلب جديد أو عندك أي سؤال، أنا موجود.",
+                .($reason !== '' ? ".\nالسبب: {$reason}" : '').".\nوللأسف مش هينفع تقدّم طلب تقسيط تاني معانا.",
             'pending' => "{$to}، طلبك رقم #{$request->id}{$on} دخل مرحلة الاستعلام دلوقتي.\nأول ما يطلع الرد هبلغك هنا على طول.",
             'work_check' => "{$to}، طلبك رقم #{$request->id} في مرحلة الاستعلام عن الشغل دلوقتي.\nأول ما يطلع الرد هبلغك هنا على طول.",
             'delivered' => "مبروك عليك المكنة {$to} 🏍️\nربنا يجعلها فاتحة خير عليك، ولو احتجت أي حاجة أنا موجود.",

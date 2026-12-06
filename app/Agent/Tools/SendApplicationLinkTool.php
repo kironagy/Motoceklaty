@@ -70,8 +70,19 @@ class SendApplicationLinkTool implements WriteTool
     {
         if ($this->openRequest($conversation)) return false;
         $request = app(\App\Domain\Applications\RequestIdentity::class)->query($conversation->customer, $conversation)->latest('id')->first();
+        if ($request && self::canceledByShowroom($request)) return false;
 
         return $request ? $newApplication : true;
+    }
+
+    /**
+     * Owner 2026-12-06: «اما الغي لعميل الطلب ... ميقدرش يقدم تاني من خلالنا». A request the showroom
+     * canceled closes the door; one he canceled himself (from the chat) does not.
+     */
+    public static function canceledByShowroom(InstallmentRequest $request): bool
+    {
+        return $request->status === 'canceled'
+            && (((array) $request->checks_report)['customer'] ?? null) !== \App\Domain\Applications\ApplicationService::CUSTOMER_CANCEL_NOTE;
     }
 
     /**
@@ -117,6 +128,17 @@ class SendApplicationLinkTool implements WriteTool
 
         // Existing request facts take priority over application eligibility/link generation.
         if (! $this->maySendLink($conversation, ($args['new_application'] ?? false) === true)) {
+            $last = app(\App\Domain\Applications\RequestIdentity::class)->query($conversation->customer, $conversation)->latest('id')->first();
+            if ($last && self::canceledByShowroom($last)) {
+                return ToolResult::ok([
+                    'has_existing_request' => true,
+                    'cannot_apply_again' => true,
+                    'request_id' => $last->id,
+                    'link_sent_after_your_reply' => false,
+                    'hint' => 'The showroom canceled his request and he cannot apply with us again: no link, no new application. Tell him politely, without promising anything.',
+                ]);
+            }
+
             return ToolResult::ok([
                 'has_existing_request' => true,
                 'has_open_request' => $this->openRequest($conversation) !== null,

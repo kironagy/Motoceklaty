@@ -1,0 +1,79 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\DeliveryResource\Pages\EditDelivery;
+use App\Models\Brand;
+use App\Models\InstallmentRequest;
+use App\Models\InstallmentSystem;
+use App\Models\Machine;
+use App\Models\Staff;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Owner 2026-12-06: «السيلز يقدر يغير حاله الطلب بتاعته لطلب ملغي وطلب جديد بس». */
+class SalesStatusChangeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function request(Staff $staff, string $status): InstallmentRequest
+    {
+        $brand = Brand::create(['name' => 'هوجان', 'image' => 'x.png']);
+        $machine = Machine::create(['name' => 'Z250', 'brand_id' => $brand->id, 'cash_price' => 70000, 'installment_price' => 75000, 'is_active' => true]);
+        InstallmentSystem::create(['name' => 'امان', 'plans' => [['months' => 24, 'interest' => 50]], 'administrative_fees' => 7, 'is_active' => true]);
+
+        return InstallmentRequest::create([
+            'status' => $status, 'staff_id' => $staff->id, 'installment_type' => 'امان', 'months' => 24,
+            'machine_id' => $machine->id, 'machine_installment_price' => 75000, 'deposit' => 15000,
+            'applicant_name' => 'محمد علي حسن', 'applicant_phone' => '01060104481', 'applicant_national_id' => '29901011234567',
+        ]);
+    }
+
+    public function test_sales_cancel_their_own_request_with_a_reason_or_make_it_new_and_nothing_else(): void
+    {
+        $staff = Staff::create(['name' => 'S', 'email' => uniqid().'@x.com', 'password' => 'secret']);
+        $this->actingAs($staff, 'filament');
+        $request = $this->request($staff, 'pending');
+        $request->forceFill(['status' => 'pending'])->saveQuietly();
+
+        Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->fillForm(['status' => 'approved'])
+            ->call('save');
+        $this->assertSame('pending', $request->refresh()->status);
+
+        // a cancel needs the reason the customer hears
+        Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->fillForm(['status' => 'canceled', 'checks_report' => ''])
+            ->call('save')
+            ->assertHasFormErrors(['checks_report']);
+        $this->assertSame('pending', $request->refresh()->status);
+
+        Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->fillForm(['status' => 'canceled', 'checks_report' => 'العميل مش بيرد'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $request->refresh();
+        $this->assertSame('canceled', $request->status);
+        $this->assertStringContainsString('العميل مش بيرد', (string) \App\Filament\Resources\DeliveryResource::reasonText($request->checks_report));
+
+        Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->fillForm(['status' => 'new_request'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame('new_request', $request->refresh()->status);
+    }
+
+    public function test_only_his_own_request(): void
+    {
+        $owner = Staff::create(['name' => 'O', 'email' => uniqid().'@x.com', 'password' => 'secret']);
+        $other = Staff::create(['name' => 'X', 'email' => uniqid().'@x.com', 'password' => 'secret']);
+        $request = $this->request($owner, 'pending');
+        $this->actingAs($other, 'filament');
+
+        $this->assertFalse(EditDelivery::maySetStatus($request, 'canceled'));
+        $this->actingAs($owner, 'filament');
+        $this->assertTrue(EditDelivery::maySetStatus($request, 'canceled'));
+        $this->assertFalse(EditDelivery::maySetStatus($request, 'rejected'));
+    }
+}
