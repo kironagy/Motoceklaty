@@ -136,6 +136,7 @@ class AsfooraTools
                 'parameters' => ['type' => 'object', 'properties' => [
                     'items' => ['type' => 'array', 'description' => 'Each request with its own status and reason, as he wrote them. Use instead of ids/status/reason.', 'items' => ['type' => 'object', 'properties' => [
                         'id' => ['type' => 'integer'], 'status' => ['type' => 'string', 'enum' => $statuses], 'reason' => ['type' => 'string'],
+                        'reason_from' => ['type' => 'string', 'enum' => ['aman', 'staff'], 'description' => 'aman = this reason is Aman\'s reply (a line of an Aman sheet); staff = the showroom\'s note.'],
                     ], 'required' => ['id', 'status']]],
                     'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Request numbers (all the same status and reason).'],
                     'status' => ['type' => 'string', 'enum' => $statuses],
@@ -149,7 +150,8 @@ class AsfooraTools
                 'parameters' => ['type' => 'object', 'properties' => [
                     'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Request numbers.'],
                     'to_staff' => ['type' => 'string', 'description' => 'The employee named in THIS message: his name as in the staff list (e.g. «sama» when he wrote «لسما») or his number. Read it from this message every time - never reuse the employee of an earlier transfer.'],
-                ], 'required' => ['ids', 'to_staff']],
+                    'as_written' => ['type' => 'string', 'description' => 'The employee\'s name exactly as the owner wrote it in his message («سما», «حبيبه»). It is checked against his message.'],
+                ], 'required' => ['ids', 'to_staff', 'as_written']],
             ],
             [
                 'name' => 'add_deduction',
@@ -312,8 +314,18 @@ class AsfooraTools
                 'parameters' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']], 'required' => ['id']],
             ],
             [
+                'name' => 'guide',
+                'description' => 'Reads the detailed instructions of one or more topics (listed in your instructions) - read the topic before working on something it covers, when it is not already in your instructions.',
+                'parameters' => ['type' => 'object', 'properties' => ['topics' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(AsfooraGuides::TOPICS)]]], 'required' => ['topics']],
+            ],
+            [
+                'name' => 'table_columns',
+                'description' => 'The columns of the tables you name (from the table list in your instructions) - before writing run_sql on a table whose columns you have not seen in this answer.',
+                'parameters' => ['type' => 'object', 'properties' => ['tables' => ['type' => 'array', 'items' => ['type' => 'string']]], 'required' => ['tables']],
+            ],
+            [
                 'name' => 'run_sql',
-                'description' => 'Runs ONE read-only SQL SELECT (or WITH ... SELECT) on the system database and returns up to 300 rows. Use it for anything the other tools do not cover. Only the tables in your instructions exist. Use literal dates, never NOW()/CURDATE().',
+                'description' => 'Runs ONE read-only SQL SELECT (or WITH ... SELECT) on the system database and returns up to 300 rows. Use it for anything the other tools do not cover. Only the tables in your instructions exist (their columns: table_columns). Use literal dates, never NOW()/CURDATE().',
                 'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']], 'required' => ['query']],
             ],
         ];
@@ -363,6 +375,8 @@ class AsfooraTools
                 'request_draft_update' => self::draftUpdate($args),
                 'request_draft_submit' => self::draftSubmit(),
                 'run_sql' => ReadOnlyQuery::run((string) ($args['query'] ?? '')),
+                'guide' => AsfooraGuides::read((array) ($args['topics'] ?? [])),
+                'table_columns' => ReadOnlyQuery::columnsOf((array) ($args['tables'] ?? [])),
                 default => ['error' => "Unknown tool {$name}"],
             };
         } catch (\InvalidArgumentException $e) {
@@ -838,8 +852,11 @@ class AsfooraTools
         if (! empty($args['items'])) {
             $groups = [];
             foreach ((array) $args['items'] as $it) {
-                $key = ($it['status'] ?? '').'|'.trim((string) ($it['reason'] ?? ''));
-                $groups[$key] ??= ['ids' => [], 'status' => $it['status'] ?? '', 'reason' => trim((string) ($it['reason'] ?? '')), 'reason_from' => $args['reason_from'] ?? 'staff'];
+                // Live 2026-12-06: an Aman sheet's reasons came as reason_from aman on each item and were saved
+                // as the showroom's note - each item's own source counts first.
+                $from = ($it['reason_from'] ?? $args['reason_from'] ?? 'staff') === 'aman' ? 'aman' : 'staff';
+                $key = ($it['status'] ?? '').'|'.trim((string) ($it['reason'] ?? '')).'|'.$from;
+                $groups[$key] ??= ['ids' => [], 'status' => $it['status'] ?? '', 'reason' => trim((string) ($it['reason'] ?? '')), 'reason_from' => $from];
                 $groups[$key]['ids'][] = (int) ($it['id'] ?? 0);
             }
             $sum = ['changed' => 0, 'customers_messaged' => 0, 'already_that_status' => [], 'not_found' => [], 'failed' => [], 'changed_ids' => [], 'by_status' => []];
@@ -910,6 +927,7 @@ class AsfooraTools
         // Live 2026-12-04: «حوّلي 20 كمان لسما» right after 20 to Habiba went to Habiba again - the number
         // from the last call was reused. The name he wrote is matched here, spelling evened out.
         $to = self::transferTarget((string) ($args['to_staff'] ?? ''));
+        self::namedInHisMessage((string) ($args['as_written'] ?? ''), $to);
         $done = $same = $missing = [];
         $from = [];
         foreach (self::ids($args) as $id) {
@@ -930,6 +948,36 @@ class AsfooraTools
         }
 
         return ['moved' => count($done), 'to' => $to->name, 'by' => $actor->name, 'moved_from' => $from, 'already_his' => $same, 'not_found' => $missing];
+    }
+
+    /**
+     * Live 2026-11-29 / 12-04: requests went to Habiba when he wrote «لسما», and 10 were moved that he
+     * never asked to move. A transfer goes only to an employee named in his last two messages.
+     */
+    private static function namedInHisMessage(string $asWritten, \App\Models\Staff $to): void
+    {
+        if (! self::$answerId) {
+            return;
+        }
+        $said = \App\Models\AsfooraMessage::where('asfoora_chat_id', self::$chatId)->where('role', 'user')
+            ->where('id', '<', self::$answerId)->latest('id')->limit(2)->pluck('content')->implode("\n");
+        if (trim($said) === '') {
+            return;
+        }
+        $norm = fn (string $t) => mb_strtolower(NameMatch::normalize($t));
+        $w = trim(ltrim(trim($asWritten), '#'));
+        if ($w === '' || ! str_contains($norm($said), $norm($w))) {
+            throw new \InvalidArgumentException("Nothing was moved: «{$asWritten}» is not in his message. Move requests only to the employee he names in this message - if he did not name one, ask him who.");
+        }
+        // «سما» may not match «sama» by spelling - only a name that clearly is someone else stops it
+        try {
+            $named = ctype_digit($w) ? null : self::transferTarget($w);
+        } catch (\InvalidArgumentException) {
+            $named = null;
+        }
+        if ($named && $named->id !== $to->id) {
+            throw new \InvalidArgumentException("Nothing was moved: he wrote «{$w}» but to_staff is {$to->name}. Find «{$w}» in the staff list and call again.");
+        }
     }
 
     private static function transferTarget(string $who): \App\Models\Staff

@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Log;
  */
 class AsfooraWhatsapp
 {
+    /** Live 2026-12-06: a 62-line Aman sheet was cut at 2000 chars (and a quoted one at 1500) - she saw 48. */
+    public const MAX_QUESTION = 15000;
+
     public const MODE = 'asfoora';
 
     /**
@@ -118,7 +121,7 @@ class AsfooraWhatsapp
         $quoted = $m['quoted'] ?? null;
         // he answers a colleague's message with her mention: that message is what he asks about
         $about = is_array($quoted) && filled($quoted['text'] ?? null) && empty($quoted['from_me'])
-            ? "\n\n[بيرد ".($group ? 'في جروب الشغل ' : '').'على رسالة'.(filled($quoted['name'] ?? null) ? ' من '.$quoted['name'] : '').': «'.mb_substr(trim($quoted['text']), 0, 1500).'»]'
+            ? "\n\n[بيرد ".($group ? 'في جروب الشغل ' : '').'على رسالة'.(filled($quoted['name'] ?? null) ? ' من '.$quoted['name'] : '').': «'.mb_substr(trim($quoted['text']), 0, 12000).'»]'
             : '';
 
         // Owner 2026-12-01: photos (and PDFs) go on the request he is filing, like the page's 📎
@@ -164,7 +167,7 @@ class AsfooraWhatsapp
                 if (self::confirm($chat, $staff, $botId, $jid, $quote, $heard)) {
                     return;
                 }
-                $answer = app(AsfooraAgent::class)->start($chat, mb_substr('🎙️ '.$heard.$about, 0, 2000), $meta);
+                $answer = app(AsfooraAgent::class)->start($chat, mb_substr('🎙️ '.$heard.$about, 0, self::MAX_QUESTION), $meta);
                 self::answer($answer->id, $staff->id, $botId, $jid, $quote);
             });
 
@@ -172,7 +175,7 @@ class AsfooraWhatsapp
         }
 
         $question = trim(($text !== '' ? $text : ($about !== '' ? 'رد على الرسالة دي' : 'أيوه؟')).$about);
-        $answer = app(AsfooraAgent::class)->start($chat, mb_substr($question, 0, 2000), $meta);
+        $answer = app(AsfooraAgent::class)->start($chat, mb_substr($question, 0, self::MAX_QUESTION), $meta);
         // the answer can take minutes: made after the worker has its response (FPM finishes it first)
         app()->terminating(fn () => self::answer($answer->id, $staff->id, $botId, $jid, $quote));
 

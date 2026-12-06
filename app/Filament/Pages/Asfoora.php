@@ -206,7 +206,7 @@ class Asfoora extends Page
 
         // the answer is made after this response is sent (FPM finishes the request first), so a
         // question needing many lookups never hits the web timeout; the page polls until it is in
-        $answer = app(AsfooraAgent::class)->start($chat, mb_substr($question, 0, 2000), $meta);
+        $answer = app(AsfooraAgent::class)->start($chat, mb_substr($question, 0, \App\Domain\Asfoora\AsfooraWhatsapp::MAX_QUESTION), $meta);
         app()->terminating(fn () => app(AsfooraAgent::class)->run($answer->id));
     }
 

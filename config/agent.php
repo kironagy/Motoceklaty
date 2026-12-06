@@ -20,6 +20,13 @@ return [
     // a document is a few calls per customer, so a stronger reader is cheap.
     // Empty = the conversation model.
     'document_model' => env('AGENT_DOCUMENT_MODEL'),
+
+    // Owner 2026-12-06: «عصفورة» on the customers' small model gave wrong numbers and missed what he meant.
+    // She has her own model (the strongest Bormaa one answered a 62-line Aman sheet right in 4 s) and
+    // thinks at medium effort - nobody waits on her like a customer does.
+    'asfoora_model' => env('AGENT_ASFOORA_MODEL', 'bormaa:gpt-6.2-astra'),
+    'asfoora_fallback_models' => env('AGENT_ASFOORA_FALLBACK_MODELS', 'bormaa:gpt-6.2-sol,bormaa:gpt-5.6-sol'),
+    'asfoora_reasoning_effort' => env('AGENT_ASFOORA_REASONING_EFFORT', 'medium'),
     'image_model' => env('AGENT_IMAGE_MODEL'),
     'document_reasoning_effort' => env('AGENT_DOCUMENT_REASONING_EFFORT', 'low'),
 

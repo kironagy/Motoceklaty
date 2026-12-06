@@ -83,18 +83,18 @@ class ReadOnlyQuery
         if ($sql === '') {
             throw new \InvalidArgumentException('Empty query.');
         }
-        if (preg_match('/--|#|\/\*/', $sql)) {
+        // string literals may hold any word (a customer named "Update") or sign (CONCAT('#', id) - live
+        // 2026-11-28: 104 queries refused as «comments» for the # of a request number); look at the rest only
+        $code = preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'|\"(?:[^\"\\\\]|\\\\.)*\"/s", "''", $sql);
+        if (preg_match('/--|#|\/\*/', $code)) {
             throw new \InvalidArgumentException('Comments are not allowed in the query.');
         }
-        if (str_contains($sql, ';')) {
+        if (str_contains($code, ';')) {
             throw new \InvalidArgumentException('Only one statement is allowed.');
         }
         if (! preg_match('/^\s*(select|with)\b/i', $sql)) {
             throw new \InvalidArgumentException('Only SELECT (or WITH ... SELECT) queries are allowed.');
         }
-
-        // string literals may hold any word (a customer named "Update"); look at the rest only
-        $code = preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'|\"(?:[^\"\\\\]|\\\\.)*\"/s", "''", $sql);
 
         if (preg_match('/\b(insert|update|delete|replace|drop|alter|create|truncate|rename|grant|revoke|lock|unlock|call|handler|load_file|load|outfile|dumpfile|sleep|benchmark|get_lock|release_lock|attach|detach|pragma|vacuum|set|execute|prepare|deallocate|kill|shutdown|flush|reset|purge|analyze|optimize|repair|install|uninstall|savepoint|commit|rollback|start|begin)\b/i', $code, $m)) {
             throw new \InvalidArgumentException('"'.$m[1].'" is not allowed - read only.');
@@ -118,6 +118,25 @@ class ReadOnlyQuery
     }
 
     /** The tables the AI may read and their columns, as compact text for its instructions. */
+    /** The names of the tables she may read, comma separated (the columns come with columnsOf). */
+    public static function tableNames(): string
+    {
+        return collect(explode("\n", self::schemaText()))->map(fn ($l) => strstr($l, '(', true) ?: $l)->filter()->implode(', ');
+    }
+
+    /** @return array{tables: array<string, string>, unknown?: list<string>} */
+    public static function columnsOf(array $tables): array
+    {
+        $all = collect(explode("\n", self::schemaText()))->filter()
+            ->mapWithKeys(fn ($l) => [strstr($l, '(', true) ?: $l => trim((string) strstr($l, '('), '()')]);
+        $wanted = array_unique(array_map(fn ($t) => trim((string) $t), $tables));
+
+        return array_filter([
+            'tables' => $all->only($wanted)->all(),
+            'unknown' => array_values(array_diff($wanted, $all->keys()->all())) ?: null,
+        ]);
+    }
+
     public static function schemaText(): string
     {
         $connection = DB::connection();

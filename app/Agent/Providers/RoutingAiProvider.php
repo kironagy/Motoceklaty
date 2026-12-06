@@ -45,6 +45,11 @@ class RoutingAiProvider implements AiProvider
         }
 
         $fallbacks = array_values(array_filter(array_map('trim', explode(',', (string) config('agent.fallback_models')))));
+        // «عصفورة» has her own (stronger) model; the bot's models stand behind hers
+        if ($request->purpose === 'asfoora' && filled(config('agent.asfoora_model'))) {
+            $fallbacks = array_merge(array_filter(array_map('trim', explode(',', (string) config('agent.asfoora_fallback_models')))), [$modelCode], $fallbacks);
+            $modelCode = trim((string) config('agent.asfoora_model'));
+        }
         $models = array_values(array_unique(array_merge([$modelCode], $fallbacks)));
 
         // Server 2026-11-10: the dashboard named Bormaa models only; when the one Bormaa key died,
