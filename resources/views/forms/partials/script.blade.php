@@ -2,6 +2,7 @@
 function applicationForm() {
     const F = window.__FORM__;
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
+    const stepKey = 'form-step:' + F.base;
     const ADDRESS_LABELS = { governorate: 'المحافظة', area: 'المنطقة / المدينة', street: 'الشارع', branch_street: 'شارع جانبي', building: 'رقم العقار', floor: 'الدور', apartment: 'الشقة', landmark: 'علامة مميزة' };
 
     const latin = (v) => String(v ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
@@ -75,11 +76,24 @@ function applicationForm() {
             setInterval(() => this.ping(), 60000);
             // what the bot already filled is skipped: he lands on the first step with something
             // left (Back still takes him to the machine to change it)
+            // owner 2026-12-06: back from WhatsApp he found himself a step ahead with a half address behind him -
+            // he lands on the step he left, never past the first one not complete (a half address, too few photos)
             this.$nextTick(() => {
                 const shown = this.shownSections();
+                let open = shown.findIndex(s => !this.sectionDone(s));
+                if (open < 0) open = shown.length - 1;
                 const first = shown.findIndex(s => this.sectionMissing(s));
-                if (first > 0) { this.step = first; this.skipped = first; }
+                let left = null;
+                try { left = sessionStorage.getItem(stepKey); } catch (e) {}
+                const target = left !== null && !isNaN(+left) ? Math.min(+left, open) : open;
+                if (target > 0) this.step = target;
+                if (left === null && first > 0 && first === target) this.skipped = first;
+                this.$watch('step', v => { try { sessionStorage.setItem(stepKey, String(v)); } catch (e) {} });
             });
+            // what he was typing when he left for another app is saved before the page sleeps
+            const saveNow = () => { for (const key of Object.keys(this.timers)) this.save(key); };
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
+            window.addEventListener('pagehide', saveNow);
             if (this.files.some(f => f.status === 'checking')) this.poll();
         },
 
@@ -550,6 +564,7 @@ function applicationForm() {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
                     body: JSON.stringify(payload),
+                    keepalive: true,
                 });
                 if (r.status === 410) { location.reload(); return null; }
                 return r.ok ? await r.json() : null;
