@@ -242,9 +242,8 @@ class FormSubmissionService
             ->update(['status' => 'superseded']);
         $documentColumns = $this->recordDocuments($application, $link, $schema, $visible);
 
-        // back to the status staff had it in - as StaffDecisionService::resubmit does, but with the
-        // form's own columns (its projection would put the WhatsApp number over the form's)
-        $staffRequest = (array) $application->staff_request;
+        // the form's own columns (the chat's projection would put the WhatsApp number over the form's).
+        // Owner 2026-12-07: «تعديل العميل ميرجعش الطلب جديد» - the status stays where staff left it.
         $before = $request->getAttributes();
 
         $request->forceFill(array_merge(
@@ -252,8 +251,6 @@ class FormSubmissionService
             $documentColumns,
             [
                 'form_link_id' => $link->id,
-                'status' => ($staffRequest['previous_status'] ?? null) ?: 'pending',
-                'status_updated_at' => now(),
                 'customer_action' => null,
             ],
         ))->saveQuietly();

@@ -180,9 +180,9 @@ class StaffDecisionService
 
             $before = $request->getAttributes();
 
+            // Owner 2026-12-07: «تعديل العميل ميرجعش الطلب جديد» - what he sent is saved and logged,
+            // the status stays where staff left it until staff move it.
             $request->forceFill($columns + [
-                'status' => $staffRequest['previous_status'] ?: 'pending',
-                'status_updated_at' => now(),
                 'customer_action' => null,
             ])->saveQuietly();
 

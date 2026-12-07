@@ -576,7 +576,8 @@ class SubmissionTest extends TestCase
         $this->assertSame(1, InstallmentRequest::count());
 
         $request->refresh();
-        $this->assertSame('new_request', $request->status);
+        // owner 2026-12-07: his fix is saved, the status stays where staff left it
+        $this->assertSame('paused', $request->status);
         $this->assertSame('Mohamed Ali Hassan', $request->applicant_name);
         $this->assertSame('submitted', $application->refresh()->status);
         $this->assertNull($application->staff_request);
