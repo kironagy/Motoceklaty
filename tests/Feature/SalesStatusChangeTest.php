@@ -101,4 +101,18 @@ class SalesStatusChangeTest extends TestCase
             ->call('save')->assertHasNoFormErrors();
         $this->assertSame('canceled', $request->refresh()->status);
     }
+
+    public function test_a_new_bot_request_on_hold_can_be_cancelled_by_its_own_sales(): void
+    {
+        $staff = Staff::create(['name' => 'S', 'email' => uniqid().'@x.com', 'password' => 'secret']);
+        $this->actingAs($staff, 'filament');
+        $request = $this->request($staff, 'paused');
+        $request->forceFill(['status' => 'paused', 'request_type' => 'bot', 'bot_hold_at' => now()])->saveQuietly();
+
+        Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->assertFormFieldExists('status', fn ($field) => array_key_exists('canceled', $field->getOptions()))
+            ->fillForm(['status' => 'canceled', 'checks_report' => 'العميل مش عايز'])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame('canceled', $request->refresh()->status);
+    }
 }

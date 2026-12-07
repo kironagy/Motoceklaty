@@ -1951,7 +1951,8 @@ Forms\Components\Section::make('الملاحظات')
                     return [
                         Forms\Components\Select::make('status')
                             ->label('حالة الطلب')
-                            ->options(fn ($record) => $release($record) ? ['paused' => 'متوقف', 'new_request' => 'طلب جديد'] : ($sales($record)
+                            // a bot hold on his own request: he may cancel it too, not only make it «طلب جديد»
+                            ->options(fn ($record) => $release($record) ? ['paused' => 'متوقف', 'new_request' => 'طلب جديد'] + ($sales($record) ? ['canceled' => 'الطلب ملغي'] : []) : ($sales($record)
                                 ? array_unique([(string) $record->status => static::STATUS_LABELS[$record->status] ?? (string) $record->status, 'new_request' => 'طلب جديد', 'canceled' => 'الطلب ملغي'])
                                 : [
                                 'new' => 'انتظار',
