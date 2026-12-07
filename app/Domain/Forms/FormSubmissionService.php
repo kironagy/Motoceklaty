@@ -562,7 +562,7 @@ class FormSubmissionService
         }
 
         $text = $link->purpose === 'fix'
-            ? 'وصلنا التعديل ✅ طلبك رجع للمراجعة وهنكلمك أول ما يطلع الرد.'
+            ? 'وصلنا التعديل ✅ هنراجعه ونكلمك أول ما يطلع الرد.'
             : (string) config('agent.form_links.received_message');
 
         try {
