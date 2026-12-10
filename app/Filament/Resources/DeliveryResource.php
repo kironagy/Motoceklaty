@@ -34,38 +34,9 @@ class DeliveryResource extends Resource
 
     protected static function isLocked(?InstallmentRequest $record): bool
     {
-        if (!$record)
-            return false;
-
-        $user = auth()->user();
-
-        // admin و super_admin دايمًا يقدروا يعدلوا
-        if (
-            $user && (
-                ($user->is_admin ?? false) ||
-                ($user->is_super_admin ?? false) ||
-                in_array($user->role ?? null, ['admin', 'super_admin'])
-            )
-        ) {
-            return false;
-        }
-
-        // ✅ لو التيم ليدر فتحه للموظف
-        if ((bool) $record->employee_editable === true) {
-            return false;
-        }
-
-        if ($record->status !== 'paused')
-            return false;
-
-        $baseTime = $record->status_updated_at ?? $record->updated_at ?? $record->created_at;
-
-        // Owner 2026-11-19: a paused request moved to an employee is open to him for 48 h from that move.
-        if ($record->staff_assigned_at && Carbon::parse($record->staff_assigned_at)->gt(Carbon::parse($baseTime))) {
-            $baseTime = $record->staff_assigned_at;
-        }
-
-        return Carbon::parse($baseTime)->addHours(48)->isPast();
+        // Owner 2026-12-10: the 48-hour lock on paused requests is gone - an employee a paused request
+        // was moved to edits it without going back to the team leader.
+        return false;
     }
     protected static function isSuperAdmin(): bool
     {
