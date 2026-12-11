@@ -345,8 +345,11 @@ class OpenAiProvider
             }
         }
 
+        // Live 2026-12-11: Borminto rejects any `"properties": {}` («The selected source could not complete
+        // the request») and Asfoora's record_change / request_draft tools have free-form objects. An object
+        // with no listed properties is sent without the key - the same schema to every API.
         if (($schema['type'] ?? null) === 'object' && ($schema['properties'] ?? []) === []) {
-            $schema['properties'] = new \stdClass();
+            unset($schema['properties']);
         }
 
         return $schema;
