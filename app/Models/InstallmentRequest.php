@@ -315,8 +315,8 @@ protected static function booted()
                 $model->status_updated_by = auth('filament')->id();
             }
 
-            // Owner 2026-11-19: a rejected request goes straight to the "مرفوض" account,
-            // whoever held it (owner accounts too).
+            // Owner 2026-11-19: a status with 0 hours in PARKING_ACCOUNTS goes straight to its account,
+            // whoever held it (owner accounts too). Rejected waits 48 h since 2026-12-11.
             if ((static::PARKING_ACCOUNTS[$model->status][1] ?? null) === 0
                 && ($parkId = static::parkingStaffId($model->status))
                 && (int) $model->staff_id !== $parkId) {
@@ -362,7 +362,8 @@ public function isOwnedByHitler(): bool
 public const PARKING_ACCOUNTS = [
     'paused' => ['hold@motogate.com', 48],
     'paused_aman' => ['hold-aman@motogate.com', 48],
-    'rejected' => ['reject@motogate.com', 0],
+    // Owner 2026-12-11: «الطلبات المرفوضه تتسحب لطلب مرفوض بعد ٤٨ ساعه مش ف لحظتها»
+    'rejected' => ['reject@motogate.com', 48],
     'approved' => ['accept@motogate.com', 48],
 ];
 

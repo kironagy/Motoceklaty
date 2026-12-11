@@ -14,7 +14,7 @@ class TransferExpiredPausedRequests extends Command
 {
     protected $signature = 'requests:transfer-expired-paused {--dry : count only}';
 
-    protected $description = 'Move paused/approved (48 h) and rejected requests to their parking accounts';
+    protected $description = 'Move paused, rejected and approved requests (48 h) to their parking accounts';
 
     public function handle(): int
     {
