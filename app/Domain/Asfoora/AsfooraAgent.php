@@ -241,6 +241,7 @@ class AsfooraAgent
                 .(! empty($r['by_status']) ? "\n  - ".implode("\n  - ", (array) $r['by_status']) : (! empty($r['changed_ids']) ? ': '.$ids($r['changed_ids']) : ''))
                 .$line('اتحدّث السبب بس (كانوا على نفس الحالة أصلاً، فالعميل ما بيوصلوش رسالة)', $r['reason_only'] ?? [])
                 .$line('اتغيرت حالتهم بس مالهمش محادثة واتساب فما وصلهمش رسالة', $r['no_whatsapp_chat'] ?? [])
+                .$line('اترفضوا/اتلغوا من غير رسالة للعميل (زي ما قلت)', $r['quiet'] ?? [])
                 .$line('كانوا أصلاً على الحالة دي', $r['already_that_status'] ?? []).$line('مش موجودين', $r['not_found'] ?? []).$line('فشلوا', $r['failed'] ?? []),
             'transfer_requests' => '- تحويل: اتحوّل '.(int) ($r['moved'] ?? 0).' طلب لـ '.($r['to'] ?? '؟')
                 .(! empty($r['moved_from']) ? ' (من: '.collect($r['moved_from'])->map(fn ($n, $who) => "{$who} {$n}")->implode('، ').')' : '')

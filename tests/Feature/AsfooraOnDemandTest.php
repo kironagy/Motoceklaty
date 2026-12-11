@@ -126,7 +126,7 @@ class AsfooraOnDemandTest extends TestCase
         $chat = AsfooraChat::create(['staff_id' => $owner->id]);
 
         $fake = new FakeAiProvider();
-        $this->say($fake, [], [['id' => 'c', 'name' => 'change_status', 'args' => ['items' => [
+        $this->say($fake, [], [['id' => 'c', 'name' => 'change_status', 'args' => ['notify_customers' => true, 'items' => [
             ['id' => $ids[0], 'status' => 'rejected', 'reason' => 'غير مقيم', 'reason_from' => 'aman'],
             ['id' => $ids[1], 'status' => 'paused_aman', 'reason' => 'ورق نشاط', 'reason_from' => 'aman'],
             ['id' => $ids[2], 'status' => 'rejected'],
@@ -200,5 +200,20 @@ class AsfooraOnDemandTest extends TestCase
         $this->assertSame([$ids[0]], $r['reason_only']);
         $this->assertSame(0, $r['customers_messaged']);
         $this->assertStringContainsString('اتحدّث السبب بس (كانوا على نفس الحالة أصلاً، فالعميل ما بيوصلوش رسالة) 1: #'.$ids[0], AsfooraAgent::receipt('change_status', $r));
+    }
+
+    public function test_a_quiet_reject_changes_the_status_without_the_customer_s_message(): void
+    {
+        $owner = $this->staff(['is_hitler' => true, 'is_admin' => true, 'is_super_admin' => true]);
+        $ids = $this->requests(1, 'pending', $owner->id);
+        DB::table('installment_requests')->where('id', $ids[0])->update(['whatsapp_conversation_id' => null]);
+        $this->actingAs($owner, 'filament');
+
+        $r = AsfooraTools::call('change_status', ['ids' => $ids, 'status' => 'rejected', 'reason' => 'رفض أمان', 'notify_customers' => false]);
+
+        $this->assertSame('rejected', \App\Models\InstallmentRequest::find($ids[0])->status);
+        \Illuminate\Support\Facades\Queue::assertNotPushed(\App\Jobs\SendWhatsappStatusNotification::class);
+        $this->assertSame(0, $r['customers_messaged']);
+        $this->assertStringContainsString('من غير رسالة للعميل', AsfooraAgent::receipt('change_status', $r));
     }
 }

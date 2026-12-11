@@ -673,7 +673,12 @@ class AsfooraTest extends TestCase
         $this->assertArrayHasKey('error', $tools::call('change_status', ['ids' => $ids, 'status' => 'canceled', 'reason' => 'الرقم غلط؛ الهاتف مغلق']));
         $this->assertSame(3, DB::table('installment_requests')->where('status', 'pending')->count());
 
-        $r = $tools::call('change_status', ['items' => [
+        // owner 2026-12-11: a reject / cancel waits for his yes or no on the customers' message
+        $asked = $tools::call('change_status', ['items' => [['id' => $ids[0], 'status' => 'canceled', 'reason' => 'الرقم غلط']]]);
+        $this->assertStringContainsString('أبعت للعملا رسالة الرفض/الإلغاء ولا لأ', $asked['error'] ?? '');
+        $this->assertSame(3, DB::table('installment_requests')->where('status', 'pending')->count());
+
+        $r = $tools::call('change_status', ['notify_customers' => true, 'items' => [
             ['id' => $ids[0], 'status' => 'canceled', 'reason' => 'الرقم غلط'],
             ['id' => $ids[1], 'status' => 'canceled', 'reason' => 'الهاتف مغلق'],
             ['id' => $ids[2], 'status' => 'rejected', 'reason' => 'حالة ائتمانية'],
@@ -684,7 +689,7 @@ class AsfooraTest extends TestCase
         $this->assertSame(['الرقم غلط', 'الهاتف مغلق', 'حالة ائتمانية'], $got->map(fn ($x) => $x->checks_report['staff'] ?? null)->all());
 
         // a reason fixed on a request already in that status: noted, the customer is not messaged again
-        $again = $tools::call('change_status', ['ids' => [$ids[2]], 'status' => 'rejected', 'reason' => 'رفض ائتماني']);
+        $again = $tools::call('change_status', ['ids' => [$ids[2]], 'status' => 'rejected', 'reason' => 'رفض ائتماني', 'notify_customers' => true]);
         $this->assertSame(0, $again['customers_messaged']);
         $this->assertSame([$ids[2]], $again['note_only']);
     }

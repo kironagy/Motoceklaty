@@ -142,6 +142,7 @@ class AsfooraTools
                     'status' => ['type' => 'string', 'enum' => $statuses],
                     'reason' => ['type' => 'string', 'description' => 'The reason / note (the limit for موافقة, what is missing for متوقف, why for رفض).'],
                     'reason_from' => ['type' => 'string', 'enum' => ['aman', 'staff'], 'description' => 'aman = the reason is Aman\'s reply (رد أمان); staff = the showroom\'s note (default).'],
+                    'notify_customers' => ['type' => 'boolean', 'description' => 'Required when any request becomes رفض (rejected) or الطلب ملغي (canceled): true = the customers get the reject / cancel WhatsApp message, false = the status changes quietly. Only what the owner said - ASK him first («أبعت للعملا رسالة الرفض/الإلغاء ولا لأ؟») unless his message already says it. Never guess.'],
                 ]],
             ],
             [
@@ -862,13 +863,15 @@ class AsfooraTools
                 $groups[$key]['ids'][] = (int) ($it['id'] ?? 0);
             }
             $sum = ['changed' => 0, 'customers_messaged' => 0, 'already_that_status' => [], 'not_found' => [], 'failed' => [], 'changed_ids' => [], 'by_status' => [],
-                'status_changed' => [], 'reason_only' => [], 'no_whatsapp_chat' => []];
+                'status_changed' => [], 'reason_only' => [], 'no_whatsapp_chat' => [], 'quiet' => []];
+            // Owner 2026-12-11: a reject / cancel message goes only when he said so - asked before anything changes
+            self::notifyChosen($args, array_column($groups, 'status'));
             foreach ($groups as $g) {
-                $r = self::changeStatus($g);
+                $r = self::changeStatus($g + array_intersect_key($args, ['notify_customers' => true]));
                 foreach (['changed', 'customers_messaged'] as $k) {
                     $sum[$k] += $r[$k];
                 }
-                foreach (['already_that_status', 'not_found', 'failed', 'changed_ids', 'status_changed', 'reason_only', 'no_whatsapp_chat'] as $k) {
+                foreach (['already_that_status', 'not_found', 'failed', 'changed_ids', 'status_changed', 'reason_only', 'no_whatsapp_chat', 'quiet'] as $k) {
                     $sum[$k] = array_merge($sum[$k], $r[$k]);
                 }
                 $sum['by_status'][] = $r['to'].($g['reason'] !== '' ? ' ('.$g['reason'].')' : '').': '.implode('، ', $g['ids']);
@@ -886,6 +889,8 @@ class AsfooraTools
         if (! isset(DeliveryResource::STATUS_LABELS[$status])) {
             throw new \InvalidArgumentException("Unknown status {$status}.");
         }
+        self::notifyChosen($args, [$status]);
+        $quiet = in_array($status, \App\Observers\InstallmentRequestObserver::QUIET_STATUSES, true) && ! $args['notify_customers'];
         $note = trim((string) ($args['reason'] ?? ''));
         $done = $same = $missing = $failed = $messaged = [];
         foreach (self::ids($args) as $id) {
@@ -908,6 +913,9 @@ class AsfooraTools
                 }
                 $moved = $r->status !== $status;
                 $r->status = $status;
+                if ($quiet) {
+                    $r->notifyCustomer = false;
+                }
                 $r->save();
                 $done[] = $id;
                 if ($moved) {
@@ -922,15 +930,27 @@ class AsfooraTools
         // Live 2026-12-06: «اتغير 6 طلب، وصل واتساب لـ 0» - they were approved already (only the limit was
         // written) and four have no WhatsApp chat. What moved, what only got its reason, and who can't
         // be messaged are told apart.
-        $notifiable = in_array($status, \App\Observers\InstallmentRequestObserver::NOTIFIABLE_STATUSES, true);
+        $notifiable = in_array($status, \App\Observers\InstallmentRequestObserver::NOTIFIABLE_STATUSES, true) && ! $quiet;
         $withChat = $messaged === [] ? [] : InstallmentRequest::whereIn('id', $messaged)->whereNotNull('whatsapp_conversation_id')->pluck('id')->map(fn ($i) => (int) $i)->all();
 
         return ['changed' => count($done), 'to' => DeliveryResource::STATUS_LABELS[$status], 'customers_messaged' => $notifiable ? count($withChat) : 0,
             'status_changed' => $messaged,
+            'quiet' => $quiet && $messaged !== [] ? $messaged : [],
             'reason_only' => array_values(array_diff($done, $messaged)),
             'no_whatsapp_chat' => $notifiable ? array_values(array_diff($messaged, $withChat)) : [],
             'note_only' => array_values(array_diff($done, $messaged)),
             'already_that_status' => $same, 'not_found' => $missing, 'failed' => $failed, 'changed_ids' => array_slice($done, 0, 50)];
+    }
+
+    /**
+     * Owner 2026-12-11: «خلي عصفوره تسالني الاول اذا كنت عايز ابعت رسايل ولا لا» - a reject or cancel
+     * waits for his yes / no on the customers' message.
+     */
+    private static function notifyChosen(array $args, array $statuses): void
+    {
+        if (array_intersect($statuses, \App\Observers\InstallmentRequestObserver::QUIET_STATUSES) && ! is_bool($args['notify_customers'] ?? null)) {
+            throw new \InvalidArgumentException('Nothing changed. Ask the owner first: «أبعت للعملا رسالة الرفض/الإلغاء ولا لأ؟» - then call again with notify_customers true or false as he answers.');
+        }
     }
 
     private static function transfer(array $args): array
