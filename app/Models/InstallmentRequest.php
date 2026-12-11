@@ -12,6 +12,13 @@ class InstallmentRequest extends Model
  use LogsActivity;
   use SoftDeletes;
 
+    /**
+     * Owner 2026-12-11: a reject or cancel from the dashboard tells the customer only when staff turn
+     * «ابعت رسالة للعميل» on. Not a column - set before the save; null means the old way (he hears it).
+     */
+    public ?bool $notifyCustomer = null;
+
+
     /** Owner 2026-11-28: set while «عصفورة» acts for him, so the request's log says so */
     public static ?string $via = null;
 

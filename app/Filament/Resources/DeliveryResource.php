@@ -1960,10 +1960,19 @@ Forms\Components\Section::make('الملاحظات')
                         Forms\Components\Textarea::make('checks_report')
                             ->label('السبب')
                             ->rows(3)
-                            ->helperText(fn (Forms\Get $get, $record) => $salesCancel($get, $record) ? 'العميل هيوصله إن طلبه اتلغى بالسبب ده، ومش هيقدر يقدّم تاني معانا.' : null)
+                            ->helperText(fn (Forms\Get $get, $record) => $salesCancel($get, $record) ? 'العميل مش هيقدر يقدّم تاني معانا. ولو فعّلت «ابعت رسالة للعميل» هيوصله إن طلبه اتلغى بالسبب ده.' : null)
                             ->required(fn (Forms\Get $get, $record) => $salesCancel($get, $record))
                             ->disabled(fn (Forms\Get $get, $record) => ! $isAdmin && ! $salesCancel($get, $record))
                             ->dehydrated(fn (Forms\Get $get, $record) => $isAdmin || $salesCancel($get, $record)),
+
+                        // Owner 2026-12-11: a reject / cancel reaches the customer only when this is on.
+                        Forms\Components\Toggle::make('notify_customer')
+                            ->label('ابعت رسالة للعميل')
+                            ->helperText('لو مقفول، الحالة هتتغير من غير ما العميل يوصله رسالة الرفض أو الإلغاء.')
+                            ->default(false)
+                            ->dehydrated(false)
+                            ->visible(fn (Forms\Get $get, $record) => in_array($get('status'), \App\Observers\InstallmentRequestObserver::QUIET_STATUSES, true)
+                                && $get('status') !== $record?->status),
 
                         Forms\Components\View::make('filament.custom.request-activity-timeline')
                             ->label('سجل تعديلات الطلب')
@@ -2546,7 +2555,13 @@ Tables\Actions\Action::make('force_delete')
             ->label('الحالة الجديدة')
             ->options(static::STATUS_LABELS)
             ->default('new_request')
+            ->live()
             ->required(),
+        // Owner 2026-12-11: a reject / cancel reaches the customers only when this is on.
+        Forms\Components\Toggle::make('notify_customer')
+            ->label('ابعت رسالة للعملا')
+            ->default(false)
+            ->visible(fn (Forms\Get $get) => in_array($get('status'), \App\Observers\InstallmentRequestObserver::QUIET_STATUSES, true)),
     ])
     ->modalHeading('تغيير حالة الطلبات المحددة')
     ->modalSubmitActionLabel('غيّر')
@@ -2558,6 +2573,7 @@ Tables\Actions\Action::make('force_delete')
                 continue;
             }
 
+            $record->notifyCustomer = (bool) ($data['notify_customer'] ?? false);
             $record->update(['status' => $data['status']]);
             $changed++;
         }

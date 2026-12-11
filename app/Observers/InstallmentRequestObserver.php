@@ -18,6 +18,9 @@ class InstallmentRequestObserver
     // Owner 2026-11-27: «متوقف امان» tells him too (what Aman wants).
     public const NOTIFIABLE_STATUSES = ['pending', 'work_check', 'approved', 'rejected', 'paused', 'paused_aman', 'delivered', 'canceled'];
 
+    // Owner 2026-12-11: the statuses whose message staff switch on or off when they set them.
+    public const QUIET_STATUSES = ['rejected', 'canceled'];
+
     public function updated(InstallmentRequest $model): void
     {
         // Owner 2026-11-26: a bot request lands «متوقف» quietly; the first reason staff write on it
@@ -53,6 +56,11 @@ class InstallmentRequestObserver
                 // Saving the request must never fail because of the bot side.
                 Log::warning('Staff request to customer failed', ['installment_request_id' => $model->id, 'error' => $e->getMessage()]);
             }
+        }
+
+        // Owner 2026-12-11: staff chose not to tell him about this reject / cancel
+        if ($model->notifyCustomer === false && in_array($status, self::QUIET_STATUSES, true)) {
+            return;
         }
 
         $decisions->logDecision($model, $status, $reason);

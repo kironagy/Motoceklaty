@@ -418,6 +418,8 @@ class EditDelivery extends EditRecord
 
         $this->record->status_updated_at = now();
         $this->record->status_updated_by = Auth::id();
+        // Owner 2026-12-11: a reject / cancel tells the customer only when «ابعت رسالة للعميل» is on
+        $this->record->notifyCustomer = (bool) ($this->data['notify_customer'] ?? false);
 
         // حافظ على صور الضامن لو لم يتم رفع صور جديدة.
         foreach ([
