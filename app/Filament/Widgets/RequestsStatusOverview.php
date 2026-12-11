@@ -92,7 +92,7 @@ class RequestsStatusOverview extends BaseWidget
             $this->card('متوقف', $paused, 'طلبات موقوفة مؤقتًا', 'heroicon-o-pause-circle', 'paused', null, ['paused']),
             $this->card('متوقف امان', $pausedAman, 'طلبات متوقفة عند أمان', 'heroicon-o-pause-circle', 'paused-aman', null, ['paused_aman']),
             $this->card('تم التعديل', $edited, 'طلبات اتعدلت', 'heroicon-o-pencil-square', 'edited', null, ['edited']),
-            $this->card('محول', $transferred, 'طلبات تم تحويلها', 'heroicon-o-arrow-path-rounded-square', 'transferred', null, ['transferred']),
+            $this->card('رد ادارة', $transferred, 'طلبات مستنية رد الإدارة', 'heroicon-o-arrow-path-rounded-square', 'transferred', null, ['transferred']),
             $this->card('استلم المكنة', $delivered, 'طلبات تم تسليمها', 'heroicon-o-truck', 'delivered', null, ['delivered']),
 
             $this->card('الطلب ملغي', $canceled, 'طلبات تم إلغاؤها', 'heroicon-o-trash', 'canceled', null, ['canceled']),

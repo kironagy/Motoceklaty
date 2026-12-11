@@ -59,7 +59,7 @@
         'paused'      => 'متوقف',
         'paused_aman' => 'متوقف امان',
         'edited'      => 'تم التعديل',
-        'transferred' => 'محول',
+        'transferred' => 'رد ادارة',
         'delivered'   => 'استلم المكنة',
         'delivered_elsewhere' => 'استلم من برا',
         'canceled'    => 'الطلب ملغي',
