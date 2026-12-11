@@ -17,5 +17,7 @@ class OpenAiEmptyObjectSchemaTest extends TestCase
         $this->assertSame(['type' => 'object'], $schema['properties']['fields']);
         $this->assertSame('integer', $schema['properties']['id']['type']);
         $this->assertSame(['type' => 'object'], (new \ReflectionMethod(OpenAiProvider::class, 'schema'))->invoke(app(OpenAiProvider::class), ['type' => 'object', 'properties' => []]));
+        // tools write an empty object as new \stdClass() too
+        $this->assertSame(['type' => 'object'], (new \ReflectionMethod(OpenAiProvider::class, 'schema'))->invoke(app(OpenAiProvider::class), ['type' => 'object', 'properties' => new \stdClass()]));
     }
 }

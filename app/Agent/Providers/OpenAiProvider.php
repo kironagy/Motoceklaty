@@ -211,7 +211,7 @@ class OpenAiProvider
             $payload['tools'] = array_map(fn (array $tool) => ['type' => 'function', 'function' => [
                 'name' => $tool['name'],
                 'description' => $tool['description'] ?? '',
-                'parameters' => $this->schema($tool['parameters'] ?? ['type' => 'object', 'properties' => new \stdClass()]),
+                'parameters' => $this->schema($tool['parameters'] ?? ['type' => 'object']),
             ]], $request->tools);
 
             $payload['tool_choice'] = match (true) {
@@ -348,7 +348,8 @@ class OpenAiProvider
         // Live 2026-12-11: Borminto rejects any `"properties": {}` («The selected source could not complete
         // the request») and Asfoora's record_change / request_draft tools have free-form objects. An object
         // with no listed properties is sent without the key - the same schema to every API.
-        if (($schema['type'] ?? null) === 'object' && ($schema['properties'] ?? []) === []) {
+        if (($schema['type'] ?? null) === 'object' && array_key_exists('properties', $schema)
+            && ($schema['properties'] === [] || $schema['properties'] == new \stdClass())) {
             unset($schema['properties']);
         }
 
