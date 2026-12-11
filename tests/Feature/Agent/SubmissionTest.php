@@ -541,79 +541,28 @@ class SubmissionTest extends TestCase
         $this->assertStringContainsString('المعرض', $text);
     }
 
-    public function test_a_paused_request_asks_him_for_the_fix_and_goes_back_to_the_same_request(): void
-    {
-        Http::fake(['*' => Http::response(['ok' => true, 'wa_message_id' => 'abc'], 200)]);
-
-        [$application, $conversation] = $this->completeApplication();
-        $this->submitConfirmed($conversation, $application);
-        $request = InstallmentRequest::find($application->refresh()->installment_request_id);
-
-        \Illuminate\Support\Carbon::setTestNow(now()->addMinute());
-        $request->update(['status' => 'paused', 'customer_action' => 'data', 'checks_report' => 'الاسم في الطلب ناقص اسم الجد']);
-
-        $application->refresh();
-        $this->assertSame('needs_more_info', $application->status);
-        $this->assertSame('data', $application->staff_request['type']);
-        $this->assertSame('staff_request', app(\App\Domain\Applications\SnapshotService::class)->for($application)['next_step']['type']);
-
-        $text = \App\Models\WhatsappMessage::where('whatsapp_conversation_id', $conversation->id)->where('sender_type', 'system')->latest('id')->value('text');
-        $this->assertStringContainsString('الاسم في الطلب ناقص اسم الجد', $text);
-
-        // Not fixed yet: nothing goes back.
-        $early = app(SubmitApplicationTool::class)->execute(['confirm' => true], $this->ctx($conversation, $application, 5));
-        $this->assertFalse($early->ok);
-
-        \Illuminate\Support\Carbon::setTestNow(now()->addMinute());
-        ApplicationData::where('application_id', $application->id)->where('field_key', 'full_name')->first()->update(['value' => 'Mohamed Ali Hassan']);
-
-        $result = app(SubmitApplicationTool::class)->execute(['confirm' => true], $this->ctx($conversation, $application->refresh(), 6));
-        \Illuminate\Support\Carbon::setTestNow();
-
-        $this->assertTrue($result->ok);
-        $this->assertTrue($result->data['resubmitted']);
-        $this->assertSame($request->id, $result->data['reference']['installment_request_id']);
-        $this->assertSame(1, InstallmentRequest::count());
-
-        $request->refresh();
-        // owner 2026-12-07: his fix is saved, the status stays where staff left it
-        $this->assertSame('paused', $request->status);
-        $this->assertSame('Mohamed Ali Hassan', $request->applicant_name);
-        $this->assertSame('submitted', $application->refresh()->status);
-        $this->assertNull($application->staff_request);
-    }
-
     private function lastSystemText(WhatsappConversation $conversation): string
     {
         return (string) WhatsappMessage::where('whatsapp_conversation_id', $conversation->id)->where('sender_type', 'system')->latest('id')->value('text');
     }
 
-    /** Owner 2026-10-02: an unclear ID photo is asked for again, and only that. */
-    public function test_a_request_paused_for_an_unclear_id_asks_him_for_the_id_only(): void
+    /** Owner 2026-12-11: «الطلبات المتوقفه متروحش للعميل ميعرفهوش ان طلبه متوقف». */
+    public function test_a_paused_request_tells_him_nothing_and_asks_him_for_nothing(): void
     {
         Http::fake(['*' => Http::response(['ok' => true, 'wa_message_id' => 'abc'], 200)]);
         [$application, $conversation] = $this->completeApplication();
-        $front = \App\Models\DocumentType::create(['key' => 'national_id_front', 'label' => 'صورة وش البطاقة', 'is_active' => true]);
         $this->submitConfirmed($conversation, $application);
         $request = InstallmentRequest::find($application->refresh()->installment_request_id);
-        $photo = WhatsappMessage::create(['whatsapp_conversation_id' => $conversation->id, 'direction' => 'incoming', 'sender_type' => 'customer', 'type' => 'image']);
-        $media = \App\Models\MessageMedia::create(['message_id' => $photo->id, 'media_type' => 'image', 'mime' => 'image/jpeg', 'disk' => 'local', 'path' => 'id.jpg', 'size' => 10]);
-        \App\Models\ApplicationDocument::create(['application_id' => $application->id, 'media_id' => $media->id, 'document_type_id' => $front->id, 'party' => 'applicant',
-            'status' => 'accepted', 'expected_type_key' => 'national_id_front', 'detected_type_key' => 'national_id_front']);
+        $before = WhatsappMessage::where('whatsapp_conversation_id', $conversation->id)->where('sender_type', 'system')->count();
 
-        \Illuminate\Support\Carbon::setTestNow(now()->addMinute());
-        $request->update(['status' => 'paused', 'customer_action' => 'national_id_front', 'checks_report' => 'صورة البطاقة مش واضحة']);
-        \Illuminate\Support\Carbon::setTestNow();
+        $request->update(['status' => 'paused', 'customer_action' => 'data', 'checks_report' => 'الاسم ناقص']);
+        $request->update(['status' => 'paused_aman', 'checks_report' => 'بيان دخل']);
 
-        $text = $this->lastSystemText($conversation);
-        $this->assertStringContainsString('#'.$request->id, $text);
-        $this->assertStringContainsString('صورة البطاقة مش واضحة', $text);
-        $this->assertStringContainsString('ابعتلي صورة وش البطاقة تاني', $text);
-
-        $snapshot = app(\App\Domain\Applications\SnapshotService::class)->for($application->refresh());
-        $this->assertSame('needs_more_info', $application->status);
-        $this->assertSame('national_id_front', $snapshot['next_step']['key']);
-        $this->assertSame(0, \App\Models\ApplicationDocument::where('application_id', $application->id)->where('status', 'accepted')->count());
+        $this->assertSame($before, WhatsappMessage::where('whatsapp_conversation_id', $conversation->id)->where('sender_type', 'system')->count());
+        $this->assertNull($application->refresh()->staff_request);
+        $status = app(\App\Domain\Applications\CustomerRequestStatus::class)->for($application->customer, $conversation);
+        $this->assertSame('تحت المراجعة', $status[0]['status']);
+        $this->assertArrayNotHasKey('missing', $status[0]);
     }
 
     public function test_approval_tells_him_his_number_and_to_come_sign(): void
@@ -664,32 +613,6 @@ class SubmissionTest extends TestCase
         $mine = app(\App\Domain\Applications\CustomerRequestStatus::class)->for($conversation->customer, $conversation);
         $this->assertSame($request->id, $mine[0]['request_number']);
         $this->assertSame('credit_record_final', $mine[0]['refusal']);
-    }
-
-    public function test_a_pause_with_only_a_reason_has_the_bot_get_it_from_him(): void
-    {
-        Http::fake(['*' => Http::response(['ok' => true, 'wa_message_id' => 'abc'], 200)]);
-        [$application, $conversation] = $this->completeApplication();
-        $this->submitConfirmed($conversation, $application);
-        $request = InstallmentRequest::find($application->refresh()->installment_request_id);
-
-        \Illuminate\Support\Carbon::setTestNow(now()->addMinute());
-        $request->update(['status' => 'paused', 'checks_report' => 'مطلوب مفردات مرتب وشكرا']);
-        \Illuminate\Support\Carbon::setTestNow();
-
-        $application->refresh();
-        $this->assertSame('needs_more_info', $application->status);
-        $this->assertSame('reason', $application->staff_request['type']);
-        $snapshot = app(\App\Domain\Applications\SnapshotService::class)->for($application);
-        $this->assertSame('reason', $snapshot['next_step']['key']);
-
-        $text = $this->lastSystemText($conversation);
-        $this->assertStringContainsString('مطلوب مفردات مرتب', $text);
-        $this->assertStringNotContainsString('شكرا', $text);
-
-        $mine = app(\App\Domain\Applications\CustomerRequestStatus::class)->for($conversation->customer, $conversation);
-        $this->assertSame('متوقف على حاجة ناقصة', $mine[0]['status']);
-        $this->assertArrayNotHasKey('notes', $mine[0]);
     }
 
     public function test_a_decision_on_a_logged_out_number_is_sent_from_the_connected_one(): void

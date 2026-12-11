@@ -1953,7 +1953,8 @@ Forms\Components\Section::make('الملاحظات')
                             ->helperText('العميل هيوصله رسالة على الواتساب بالمطلوب والسبب، والبوت هيستنى منه الحاجة دي بس ويرجّع الطلب هنا.')
                             ->options(fn () => \App\Domain\Applications\StaffDecisionService::actionOptions())
                             ->placeholder('مفيش - رسالة إن الطلب متوقف بالسبب بس')
-                            ->visible(fn (Forms\Get $get, $record) => $get('status') === 'paused' && $record?->whatsapp_conversation_id)
+                            // Owner 2026-12-11: a paused request tells the customer nothing, so nothing is asked of him
+                            ->visible(false)
                             ->disabled(!$isAdmin)
                             ->dehydrated($isAdmin),
 

@@ -141,7 +141,7 @@ class AsfooraOnDemandTest extends TestCase
 
         $this->assertStringContainsString('🧾 اللي اتنفذ فعلاً', $answer->content);
         $this->assertStringContainsString('اتغيرت حالة 2 طلب', $answer->content);
-        $this->assertStringContainsString('مالهمش محادثة واتساب فما وصلهمش رسالة 2', $answer->content);
+        $this->assertStringContainsString('مالهمش محادثة واتساب فما وصلهمش رسالة 1', $answer->content);
         $this->assertStringContainsString('كانوا أصلاً على الحالة دي 1: #'.$ids[2], $answer->content);
         $this->assertStringContainsString('مش موجودين 1: #999999', $answer->content);
         // an Aman sheet's reason is Aman's, not the showroom's note

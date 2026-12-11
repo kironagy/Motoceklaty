@@ -825,10 +825,8 @@ class AsfooraTest extends TestCase
         $this->assertSame(['work_check', 'paused_aman', 'pending', 'new_request', 'pending', 'rejected'], DB::table('installment_requests')->orderBy('id')->pluck('status')->all());
         $this->assertStringContainsString('الطلب دخل أمان', json_encode(\App\Models\InstallmentRequest::find($ids[4])->checks_report, JSON_UNESCAPED_UNICODE));
         $this->assertStringContainsString('بيان دخل', json_encode(\App\Models\InstallmentRequest::find($ids[1])->checks_report, JSON_UNESCAPED_UNICODE));
-        // owner 2026-11-27: «متوقف امان» tells the customer what Aman wants
-        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SendWhatsappStatusNotification::class, fn ($j) => $j->installmentRequestId === $ids[1] && $j->status === 'paused_aman');
-        $text = app(\App\Domain\Applications\StaffDecisionService::class)->message(\App\Models\InstallmentRequest::find($ids[1]), 'paused_aman', 'بيان دخل حديث و مختوم');
-        $this->assertStringContainsString('واقف عند جهة التمويل على: بيان دخل حديث و مختوم', $text);
+        // owner 2026-12-11: «متوقف امان» tells the customer nothing
+        \Illuminate\Support\Facades\Queue::assertNotPushed(\App\Jobs\SendWhatsappStatusNotification::class, fn ($j) => $j->installmentRequestId === $ids[1]);
     }
 
     public function test_staff_without_is_hitler_is_refused(): void

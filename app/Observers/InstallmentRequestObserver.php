@@ -16,7 +16,9 @@ class InstallmentRequestObserver
     // Owner 2026-10-04: every change the customer should know about reaches
     // him on WhatsApp. new / new_request / transferred are internal steps.
     // Owner 2026-11-27: «متوقف امان» tells him too (what Aman wants).
-    public const NOTIFIABLE_STATUSES = ['pending', 'work_check', 'approved', 'rejected', 'paused', 'paused_aman', 'delivered', 'canceled'];
+    // Owner 2026-12-11: «الطلبات المتوقفه متروحش للعميل ميعرفهوش ان طلبه متوقف» - متوقف / متوقف امان
+    // send nothing and ask him for nothing.
+    public const NOTIFIABLE_STATUSES = ['pending', 'work_check', 'approved', 'rejected', 'delivered', 'canceled'];
 
     // Owner 2026-12-11: the statuses whose message staff switch on or off when they set them.
     public const QUIET_STATUSES = ['rejected', 'canceled'];

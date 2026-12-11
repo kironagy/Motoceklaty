@@ -24,8 +24,9 @@ class CustomerRequestStatus
         'transferred' => ['تحت المراجعة', null],
         'pending' => ['تحت الاستعلام', null],
         'work_check' => ['تحت الاستعلام عن الشغل', null],
-        'paused' => ['متوقف على حاجة ناقصة', null],
-        'paused_aman' => ['متوقف على حاجة ناقصة', null],
+        // Owner 2026-12-11: he never hears his request is stopped
+        'paused' => ['تحت المراجعة', null],
+        'paused_aman' => ['تحت المراجعة', null],
         'edited' => ['تحت المراجعة', null],
         'approved' => ['اتوافق عليه', null],
         'rejected' => ['اترفض', null],
@@ -65,10 +66,6 @@ class CustomerRequestStatus
             'down_payment' => $request->deposit !== null ? (float) $request->deposit : null,
             'months' => $request->months,
         ] + $this->monthly($request);
-
-        if ($status === 'paused' && $reason !== null) {
-            $row['missing'] = $reason;
-        }
 
         if ($status === 'rejected') {
             $row['refusal'] = StaffDecisionService::isCreditRejection($reason) ? 'credit_record_final' : 'finance_company';
