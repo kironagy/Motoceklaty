@@ -103,6 +103,48 @@ final class BranchListReply
         return implode("\n", $lines);
     }
 
+    /**
+     * Owner 2026-12-12: «الفكرة إن العميل مش بيتبعتله لوكيشن». The location of the branch he or the
+     * reply named, or of every branch when none is named - from the branches table, never the model.
+     */
+    public static function locationsFor(string $text, ?array $branches = null): string
+    {
+        $branches ??= self::activeBranches();
+        $named = array_values(array_filter($branches, fn (array $b) => self::mentions($text, $b)));
+        $chosen = $named !== [] ? $named : $branches;
+
+        return implode("\n\n", array_map([self::class, 'block'], $chosen));
+    }
+
+    public const MAP_LINK = '#https?://(?:maps\.app\.goo\.gl|goo\.gl/maps|(?:www\.)?google\.[a-z.]+/maps)\S+#i';
+
+    /** «ابعتلي اللوكيشن»، «المكان فين»، «عنوانكم إيه» - he asks where we are (not about his own address) */
+    public static function asksWhereWeAre(string $text): bool
+    {
+        $t = ArabicTextNormalizer::normalize($text);
+        // he is sending us his own location / address
+        if (preg_match('/(?:ابعت|ابعث|هبعت|هبعث|بعت|بعث)\s*(?:لك|لكم|ليك|لحضرتك)|(?:بعتلك|بعتهولك|بعتلكم)|خان[هة]|استمار|في الطلب|اكتب/u', $t)) {
+            return false;
+        }
+
+        return (bool) preg_match('/لوكيشن|لوكشن|لوكاشن|لوكيش|وكيشن|وكشن|location|مكان(?:ه|ها|كو|كم)? فين|(?:فرع|معرض|محل)[^.؟?\n]{0,30} فين|عنوان[^.؟?\n]{0,20} فين|موقعكم|عنوانكم|عنوان (?:ال)?(?:فرع|معرض|محل|شركه)|(?:مكانكم|مكانك)|(?:ال)?مكان فين|فين (?:ال)?(?:مكان|فرع|معرض|محل)|(?:ال)?(?:فرع|فروع|معرض|محل) فين|(?:انتو|انتوا|انتم|حضرتكم) فين|عنوان فين|ابعت(?:لي|ي)? (?:ال)?عنوان/u', $t);
+    }
+
+    /** «ده لوكيشن فرع جسر السويس»، «اتفضل اللوكيشن» with no link in it */
+    public static function claimsALocation(string $reply): bool
+    {
+        if (preg_match(self::MAP_LINK, $reply)) {
+            return false;
+        }
+        // «اللوكيشن:» with nothing after it
+        if (preg_match('/لوكيشن:[ \t]*(?:\R|$)/u', $reply)) {
+            return true;
+        }
+        $t = ArabicTextNormalizer::normalize($reply);
+
+        return (bool) preg_match('/(?:ده|دا|دي|اتفضل|ادي|اهو|اهي|هو ده)\s+(?:يا \S+\s+)?(?:لينك |رابط )?لوكيشن|لوكيشن فرع/u', $t);
+    }
+
     private static function mentions(string $text, array $branch): bool
     {
         $haystack = ArabicTextNormalizer::normalize($text);

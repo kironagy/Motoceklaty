@@ -46,7 +46,65 @@ class AgentRunner
         // photos and links a tool queued are sent even when the turn ended on an early return
         if ($this->turnContext) $result = $this->turnContext->outbound->mergeInto($result);
 
-        return $this->withApplicationLink($turn, $result);
+        return $this->withLocation($turn, $this->withApplicationLink($turn, $result));
+    }
+
+    /**
+     * Owner 2026-12-12: «الفكرة إن العميل مش بيتبعتله لوكيشن». Live: «ياريت تبعتلي اللوكيشن» got
+     * «اتفضل لوكيشن فرع جسر السويس» with no link (four times), «المكان فين» got prices, and a link
+     * held back by the anti-ban rule was never sent. When he asks where we are, the reply claims a
+     * location, or one was held back, the reply carries the branch's own location from the table.
+     */
+    private function withLocation(object $turn, array $result): array
+    {
+        $messages = array_values((array) ($result['messages'] ?? []));
+        if ($messages === [] || ! $turn->whatsapp_conversation_id) {
+            return $result;
+        }
+        // a branch list with empty «اللوكيشن:» lines is rebuilt from the branches table
+        if (\App\Support\BranchListReply::claimsALocation(implode("\n\n", $messages))) {
+            $messages = array_map(fn ($m) => \App\Support\BranchListReply::repair((string) $m), $messages);
+        }
+        $reply = implode("\n\n", $messages);
+        $conversation = WhatsappConversation::find($turn->whatsapp_conversation_id);
+        $held = (bool) data_get($conversation?->state, 'held_location');
+        // the reply has its locations already
+        if (preg_match(\App\Support\BranchListReply::MAP_LINK, $reply) && ! \App\Support\BranchListReply::claimsALocation($reply)) {
+            if ($held) {
+                $state = (array) $conversation->state;
+                unset($state['held_location']);
+                $conversation->update(['state' => $state]);
+            }
+
+            return ['messages' => $messages] + $result;
+        }
+
+        $lastOut = WhatsappMessage::where('whatsapp_conversation_id', $turn->whatsapp_conversation_id)->where('direction', 'outgoing')->max('id');
+        $his = WhatsappMessage::where('whatsapp_conversation_id', $turn->whatsapp_conversation_id)->where('direction', 'incoming')
+            ->when($lastOut, fn ($q) => $q->where('id', '>', $lastOut))->get(['text', 'message'])
+            ->map(fn ($m) => (string) ($m->text ?? $m->message))->implode("\n");
+
+        if (! $held && ! \App\Support\BranchListReply::asksWhereWeAre($his) && ! \App\Support\BranchListReply::claimsALocation($reply)) {
+            return $result;
+        }
+
+        $locations = \App\Support\BranchListReply::locationsFor($his."\n".$reply);
+        if ($locations === '') {
+            return $result;
+        }
+        // an empty «اللوكيشن:» line is taken out; the locations close the reply
+        $last = count($messages) - 1;
+        $messages = array_map(fn ($m) => trim(preg_replace('/^.*لوكيشن:[ \t]*$\R?/mu', '', (string) $m)), $messages);
+        $messages[$last] = trim($messages[$last]."\n\n".$locations);
+        $messages = array_values(array_filter($messages, fn ($m) => trim($m) !== ''));
+
+        if ($held && $conversation) {
+            $state = (array) $conversation->state;
+            unset($state['held_location']);
+            $conversation->update(['state' => $state]);
+        }
+
+        return ['messages' => $messages] + $result;
     }
 
     /**

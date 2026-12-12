@@ -178,6 +178,18 @@ class DeliveryService
                 $text = trim($text."\n\nابعتلي «تمام» وأبعتلك رابط التقديم على طول.");
             }
 
+            // Owner 2026-12-12: a held map link left «اللوكيشن:» empty and was never sent. The empty
+            // lines go, he is asked to answer, and his next reply carries the location (AgentRunner::withLocation).
+            if (preg_match(\App\Support\BranchListReply::MAP_LINK, $held)) {
+                $text = trim(preg_replace('/^.*لوكيشن:[ \t]*$\R?/mu', '', $text));
+                if ($conversation = \App\Models\WhatsappConversation::find($turn->whatsapp_conversation_id)) {
+                    $conversation->update(['state' => array_merge((array) $conversation->state, ['held_location' => true])]);
+                }
+                if (! str_contains($text, 'رابط التقديم على طول')) {
+                    $text = trim($text."\n\nابعتلي «تمام» وأبعتلك لوكيشن الفرع على طول.");
+                }
+            }
+
             if (trim($text) === '') {
                 return;
             }
