@@ -77,4 +77,10 @@ return [
         'sender' => env('SMS_SENDER_ID', 'Moto Gate'),
         'new_request_message' => 'عميلنا العزيز، شكرًا لاختيارك موتوجيت. طلبك #:id قيد المراجعة، وسنتواصل معك قريبًا.',
     ],
+    // Borminto AI Voice (a bv_ application key) - voice notes to text, 720 minutes a day
+    'borminto_voice' => [
+        'key' => env('BORMINTO_VOICE_KEY'),
+        'base_url' => env('BORMINTO_VOICE_BASE_URL', 'https://borminto.com/api/v1'),
+    ],
+
 ];

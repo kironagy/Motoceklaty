@@ -37,6 +37,11 @@ class OpenAiVoiceTranscriber implements VoiceTranscriber
             return TranscriptionResult::failed();
         }
 
+        // Owner 2026-12-12: Borminto's AI Voice plan (720 minutes a day) hears first
+        if (($heard = $this->borminto($media)) !== null) {
+            return $heard;
+        }
+
         $key = $this->apiKey();
 
         if ($key === null) {
@@ -78,6 +83,60 @@ class OpenAiVoiceTranscriber implements VoiceTranscriber
         $text = trim((string) $response->json('text'));
 
         return TranscriptionResult::completed($text === '' ? null : $text);
+    }
+
+    /**
+     * Borminto AI Voice «Sound To Text» (POST /voice/dictations, a bv_ application key). Up to 30 s
+     * answers at once; longer gives 202 and a status_url to follow. null = not configured or it
+     * failed - OpenAI / Gemini hear it instead.
+     */
+    private function borminto(MessageMedia $media): ?TranscriptionResult
+    {
+        $key = (string) config('services.borminto_voice.key');
+        if ($key === '' || \Illuminate\Support\Facades\Cache::has('borminto-voice:parked')) {
+            return null;
+        }
+        $base = rtrim((string) config('services.borminto_voice.base_url'), '/');
+        $http = fn () => Http::withHeaders(['User-Agent' => 'GuzzleHttp/7'])->withToken($key);
+
+        try {
+            $bytes = Storage::disk($media->disk)->get($media->path);
+            $response = $http()->timeout(60)
+                ->withHeaders(['Idempotency-Key' => 'motogate-'.hash('sha256', (string) $bytes)])
+                ->attach('audio', $bytes, $this->filename($media))
+                ->post($base.'/voice/dictations', ['language' => 'ar-EG']);
+
+            // a long note: follow its status_url (Retry-After) for up to a minute
+            if ($response->status() === 202 && filled($statusUrl = $response->json('status_url'))) {
+                for ($waited = 0; $waited < 60;) {
+                    $pause = max(1, min(10, (int) ($response->header('Retry-After') ?: 2)));
+                    sleep($pause);
+                    $waited += $pause;
+                    $response = $http()->timeout(20)->get((string) $statusUrl);
+                    if (! $response->successful() || in_array($response->json('status'), ['complete', 'failed'], true)) {
+                        break;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Borminto voice failed', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+
+        if ($response->successful() && filled($response->json('text'))) {
+            return TranscriptionResult::completed(trim((string) $response->json('text')));
+        }
+        if ($response->status() === 422 && $response->json('code') === 'no_speech') {
+            return TranscriptionResult::completed(null);
+        }
+        // a revoked key, a used-up or ended plan: the others hear for the next 10 minutes
+        if (in_array($response->status(), [401, 402, 403], true)) {
+            \Illuminate\Support\Facades\Cache::put('borminto-voice:parked', true, now()->addMinutes(10));
+        }
+        Log::warning('Borminto voice rejected', ['status' => $response->status(), 'body' => mb_substr($response->body(), 0, 300)]);
+
+        return null;
     }
 
     private function apiKey(): ?GeminiApiKey
