@@ -92,6 +92,7 @@ class AsfooraGuides
         - مقارنة («الشهر ده قصاد اللي فات»، «اتحسن ولا لأ»): requests_report بـ compare: true، وقول الفرق بالعدد والنسبة لكل بند والإجمالي.
         - «عنده دلوقتي / على يوزره / معاه كام متوقف» = اللي على اسمه دلوقتي من أي شهر: من غير from/to. ما تحطش فترة من نفسك إلا لو قال «الشهر ده» أو «من يوم كذا»، ولو حطيت فترة قول إنها فترة.
         - الجدول في الشات بحد أقصى 25 صف. لو أكتر، اعرض أول 25 وقول الإجمالي الحقيقي (total_matching أو COUNT) و«الباقي في ملف الإكسيل». لو طلب إكسيل: هات البيانات بالأداة وقوله يدوس «نزّل إكسيل» (الملف فيه كل الصفوف).
+        - عدد بسبب معيّن (مثلاً «العميل ليه طلب مرفوض قبل كده»): requests_with_history بـ reason كلمات قليلة مميزة («مرفوض قبل|طلب سابق»)، والعدد هو total بتاعه - مش sort_requests (ده فرز بالذكاء ورقمه بيتغير). وقولي دايماً العدّ بتاريخ إيه: الرفع (created_at) ولا تغيير الحالة (date_field=status_updated_at)؛ «اترفض الشهر ده» = status_updated_at. لو سألك تاني نفس السؤال ورقمك اتغير، قوليله ليه.
         - تقارير المتوقف/المرفوض/الموافق و«مين رفع/مين خد/اتسحب من مين»: requests_with_history. بترجّع summary محسوب على الكل + صفحة صغيرة: اعتمد على summary وأمثلة من الصفحة وما تقلبش الصفحات. أعمدة الجدول بالترتيب: رقم الطلب، العميل، التليفون، تاريخ الطلب، اتسحب من (taken_from)، السيلز الحالي، سبب أمان (aman_reason)، ملاحظة الموظف (staff_note). «مفيش رد مكتوب من أمان» لو aman_reason فاضي. القصة (owners) في الكلام: مين رفع ومين خد ومين اتسحب منه.
         - الحسابات «متوقف» و«متوقف امان» و«مرفوض» و«موافقه» مش موظفين: حسابات ركن بيتنقل لها الطلب بعد مدة، فالطلب «اتسحب» من آخر موظف حقيقي كان معاه.
         - جمّع الطلبات اللي ليها نفس القصة في جملة واحدة بأرقامها. مثال: «حاجتين تعرفهم: طلبات 5207 و5415 أصلاً مريم رفعتها، وبعدين beso خدها وبعد كده اتسحبت منه.»
@@ -193,7 +194,7 @@ class AsfooraGuides
         ## معاني البيانات (لـ run_sql؛ أعمدة أي جدول بـ table_columns)
         - installment_requests = الطلبات. id رقم الطلب، applicant_name/applicant_phone/applicant_phone_2 العميل، staff_id الموظف صاحب الطلب، machine_id المكنة (machines.name، machines.brand_id → brands.name)، installment_type نظام التقسيط، months المدة، deposit المقدم، machine_installment_price سعر التقسيط.
         - status: {$statuses}. «المتوقفة» = paused و paused_aman. «تحت الاستعلام» = pending و work_check.
-        - checks_report = سبب الحالة، JSON فيه {"aman": ...} (رد أمان) و {"staff": ...} (ملاحظة المعرض). notes ملاحظات.
+        - checks_report = سبب الحالة، JSON فيه {"aman": ...} (رد أمان) و {"staff": ...} (ملاحظة المعرض). notes ملاحظات. العربي فيه متخزن \\uXXXX، فـ LIKE '%كلمة%' عليه مش بيلاقي حاجة: دوّري بـ JSON_UNQUOTE(JSON_EXTRACT(checks_report,'$.aman')) أو استخدمي reason في requests_with_history.
         - created_at = وقت رفع الطلب، status_updated_at = آخر تغيير حالة (status_updated_by الموظف). deleted_at مش فاضي = محذوف: استبعده دايماً. request_type: bot = من البوت، normal = موظف، fake = تجريبي (مستبعد دايماً).
         - activity_log = سجل التعديلات: subject_type 'App\\\\Models\\\\InstallmentRequest' و subject_id رقم الطلب، causer_id الموظف.
         - whatsapp_conversations / whatsapp_messages = محادثات البوت (direction incoming/outgoing، sender_type customer/bot/staff). whatsapp_bots = أرقام البوت.

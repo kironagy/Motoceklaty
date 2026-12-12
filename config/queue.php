@@ -43,6 +43,18 @@ return [
             'after_commit' => false,
         ],
 
+        // «عصفورة»: an answer can take 10+ minutes (sorting). On «database» (retry_after 90) the second
+        // worker took a running answer again at 90 s and failed it («attempted too many times», live
+        // 2026-12-08 and 2026-12-12). Her workers run on this connection: queue:work asfoora --queue=asfoora
+        'asfoora' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => 'asfoora',
+            'retry_after' => 960,
+            'after_commit' => false,
+        ],
+
         // Teach mode: a correction takes minutes (coach with thinking + a
         // replay check). On the default worker (--timeout=90) it was killed
         // mid-way and the session sat at "المدرب لسه بيشتغل" forever.

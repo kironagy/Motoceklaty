@@ -51,7 +51,7 @@ class AsfooraTools
             'staff' => ['type' => 'string', 'description' => 'The request\'s owner: the employee\'s number (best, from the staff list), or part of their name or login email.'],
             'installment_type' => ['type' => 'string', 'description' => 'Part of the installment system name (أمان، حالا، مايلو ...).'],
             'search' => ['type' => 'string', 'description' => 'Part of the customer\'s name, phone or national id.'],
-            'reason' => ['type' => 'string', 'description' => 'Words in the reason (Aman\'s words, the employee\'s note), e.g. «غير مقيم».'],
+            'reason' => ['type' => 'string', 'description' => 'Words in the reason (Aman\'s words, the employee\'s note), e.g. «غير مقيم». Every word must appear, in any order (spelling ة/ه ى/ي alike); «|» separates alternatives, e.g. «مرفوض قبل|طلب سابق».'],
             'source' => ['type' => 'string', 'enum' => ['bot', 'staff'], 'description' => 'bot = made by the WhatsApp bot (request_type bot); staff = entered by an employee. Test requests (fake) are always left out.'],
             'offset' => ['type' => 'integer', 'description' => 'Skip this many (paging through more than 200).'],
         ];
@@ -387,6 +387,54 @@ class AsfooraTools
         }
     }
 
+    /**
+     * Live 2026-12-12: «العميل ليه طلب مرفوض قبل كده» came out 23 and then 242 - the real number was 224.
+     * checks_report is JSON with its Arabic stored as \\u escapes, so the words were never found there, and
+     * «طلب مرفوض قبل» missed Aman's «لدية طلب مرفوض من قبل». Every word must be in the reason (in any
+     * order, ة/ه ى/ي أ/ا alike); words joined by «|» are alternatives.
+     */
+    public static function reasonFilter($query, string $reason)
+    {
+        $alternatives = array_values(array_filter(array_map('trim', explode('|', $reason))));
+
+        return $query->where(function ($any) use ($alternatives) {
+            foreach ($alternatives as $alternative) {
+                $words = array_values(array_filter(preg_split('/\s+/u', $alternative), fn ($w) => mb_strlen($w) > 1 && ! in_array($w, self::REASON_STOP_WORDS, true)));
+                if ($words === []) {
+                    continue;
+                }
+                $any->orWhere(function ($all) use ($words) {
+                    foreach ($words as $word) {
+                        $all->where(function ($w) use ($word) {
+                            foreach (self::spellings($word) as $spelling) {
+                                $escaped = str_replace('\\', '\\\\', trim(json_encode($spelling), '"'));
+                                $w->orWhere('r.checks_report', 'like', '%'.$spelling.'%')
+                                    ->orWhere('r.checks_report', 'like', '%'.$escaped.'%')
+                                    ->orWhere('r.aman_check_text', 'like', '%'.$spelling.'%')
+                                    ->orWhere('r.notes', 'like', '%'.$spelling.'%');
+                            }
+                        });
+                    }
+                });
+            }
+        });
+    }
+
+    private const REASON_STOP_WORDS = ['من', 'في', 'على', 'علي', 'عن', 'ده', 'دي', 'كده', 'كدا', 'بسبب', 'سبب', 'العميل', 'عميل', 'ليه', 'له', 'عنده', 'عندها', 'اللي'];
+
+    /** «لدية» / «لديه», «علي» / «على», «إ» / «ا»: Aman and the staff spell them both ways */
+    private static function spellings(string $word): array
+    {
+        $base = preg_replace(['/[أإآ]/u', '/ة$/u', '/ى$/u'], ['ا', 'ه', 'ي'], $word);
+        $variants = [$word, $base, preg_replace('/ه$/u', 'ة', $base), preg_replace('/ي$/u', 'ى', $base)];
+        if (str_starts_with($base, 'ا')) {
+            $variants[] = 'أ'.mb_substr($base, 1);
+            $variants[] = 'إ'.mb_substr($base, 1);
+        }
+
+        return array_values(array_unique($variants));
+    }
+
     private static function base(array $args)
     {
         $field = ($args['date_field'] ?? '') === 'status_updated_at' ? 'r.status_updated_at' : 'r.created_at';
@@ -401,8 +449,7 @@ class AsfooraTools
             ->when(filled($args['from'] ?? null), fn ($q) => $q->where($field, '>=', Carbon::parse($args['from'])->startOfDay()))
             ->when(filled($args['to'] ?? null), fn ($q) => $q->where($field, '<=', Carbon::parse($args['to'])->endOfDay()))
             // live: she searched «غير مقيم» in the names - the words of the reason are searched here
-            ->when(filled($args['reason'] ?? null), fn ($q) => $q->where(fn ($w) => $w->where('r.checks_report', 'like', '%'.$args['reason'].'%')
-                ->orWhere('r.aman_check_text', 'like', '%'.$args['reason'].'%')->orWhere('r.notes', 'like', '%'.$args['reason'].'%')))
+            ->when(filled($args['reason'] ?? null), fn ($q) => self::reasonFilter($q, (string) $args['reason']))
             // an exact moment (a watch: what came since its last look)
             ->when(filled($args['since'] ?? null), fn ($q) => $q->where('r.created_at', '>', Carbon::parse($args['since'])))
             ->when(! empty($args['statuses']), fn ($q) => $q->whereIn('r.status', (array) $args['statuses']))
@@ -584,7 +631,9 @@ class AsfooraTools
         // Live 2026-11-26: 477 rejected requests in batches of 60 - every call ran past 30 s and was cut.
         // Most share their words («لديه طلب مرفوض من قبل»، «وظيفه مرفوضه»): each different reason is
         // sorted once (40 to a call) and its group goes to every request that has it.
-        $keyOf = fn ($r) => preg_replace('/[^\p{L}\p{N}]+/u', '', mb_substr((string) ($r['aman_reason'] ?? ''), 0, 200).'|'.mb_substr((string) ($r['staff_note'] ?? ''), 0, 160));
+        // Live 2026-12-12: «(رقم طلب أمان: 2611…)» made every Aman reason different - hundreds of calls, some
+        // failed, and 205 «لدية طلب مرفوض من قبل» landed in «محتاج مراجعة». Numbers are not the reason.
+        $keyOf = fn ($r) => preg_replace('/[^\p{L}]+/u', '', mb_substr((string) ($r['aman_reason'] ?? ''), 0, 200).'|'.mb_substr((string) ($r['staff_note'] ?? ''), 0, 160));
         $reasons = [];
         foreach ($rows as $r) {
             $reasons[$keyOf($r)] ??= ['status' => $r['status'], 'aman' => mb_substr((string) ($r['aman_reason'] ?? 'مفيش رد مكتوب'), 0, 200), 'staff' => mb_substr((string) ($r['staff_note'] ?? '-'), 0, 160)];
@@ -595,24 +644,28 @@ class AsfooraTools
         // customers' bot needs) - 80 different reasons go in a call.
         foreach (array_chunk($keys, 80) as $chunk) {
             $lines = implode("\n", array_map(fn ($k) => array_search($k, $keys, true).' | '.$reasons[$k]['status'].' | أمان: '.$reasons[$k]['aman'].' | الموظف: '.$reasons[$k]['staff'], $chunk));
-            try {
-                $response = $ai->chat(new \App\Agent\Providers\AiRequest(
-                    purpose: 'asfoora', label: 'asfoora-sort', system: $system,
-                    contents: [['role' => 'user', 'parts' => [['type' => 'text', 'text' => "كل سطر رقمه (k) وبعده سبب أمان وملاحظة الموظف:\n".$lines]]]],
-                    toolMode: 'none', temperature: 0.0, maxOutputTokens: 8000, thinkingLevel: 'low', timeoutSeconds: 120,
-                    responseSchema: ['type' => 'object', 'properties' => ['items' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
-                        'k' => ['type' => 'integer'], 'group' => ['type' => 'string', 'enum' => $titles], 'note' => ['type' => 'string'],
-                    ], 'required' => ['k', 'group', 'note']]]], 'required' => ['items']],
-                ));
-                $text = trim(preg_replace('/^```(?:json)?|```$/m', '', implode('', $response->textParts)));
-                foreach ((array) (json_decode($text, true)['items'] ?? []) as $item) {
-                    $key = $keys[(int) ($item['k'] ?? -1)] ?? null;
-                    if ($key !== null && in_array($item['group'] ?? null, $titles, true)) {
-                        $labels[$key] = ['group' => $item['group'], 'note' => (string) ($item['note'] ?? '')];
+            // a batch the provider dropped is tried once more before its requests go to «مراجعة»
+            for ($try = 1; $try <= 2; $try++) {
+                try {
+                    $response = $ai->chat(new \App\Agent\Providers\AiRequest(
+                        purpose: 'asfoora', label: 'asfoora-sort', system: $system,
+                        contents: [['role' => 'user', 'parts' => [['type' => 'text', 'text' => "كل سطر رقمه (k) وبعده سبب أمان وملاحظة الموظف:\n".$lines]]]],
+                        toolMode: 'none', temperature: 0.0, maxOutputTokens: 8000, thinkingLevel: 'low', timeoutSeconds: 120,
+                        responseSchema: ['type' => 'object', 'properties' => ['items' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                            'k' => ['type' => 'integer'], 'group' => ['type' => 'string', 'enum' => $titles], 'note' => ['type' => 'string'],
+                        ], 'required' => ['k', 'group', 'note']]]], 'required' => ['items']],
+                    ));
+                    $text = trim(preg_replace('/^```(?:json)?|```$/m', '', implode('', $response->textParts)));
+                    foreach ((array) (json_decode($text, true)['items'] ?? []) as $item) {
+                        $key = $keys[(int) ($item['k'] ?? -1)] ?? null;
+                        if ($key !== null && in_array($item['group'] ?? null, $titles, true)) {
+                            $labels[$key] = ['group' => $item['group'], 'note' => (string) ($item['note'] ?? '')];
+                        }
                     }
+                    break;
+                } catch (\Throwable $e) {
+                    report($e);
                 }
-            } catch (\Throwable $e) {
-                report($e);
             }
         }
         $labels = collect($rows)->mapWithKeys(fn ($r) => [(int) $r['id'] => $labels[$keyOf($r)] ?? null])->filter()->all();

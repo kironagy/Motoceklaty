@@ -122,6 +122,16 @@ class AsfooraAgent
                 $tokens += (int) ($response->usage['total_tokens'] ?? 0);
                 $text = trim(implode('', $response->textParts));
 
+                // Live 2026-12-12: «هراجعها لكل موظف…» and the answer stopped there - a promise is not an answer.
+                // Once per question she is told to do it now and give the result.
+                if ($response->toolCalls === [] && ! $last && ! ($nudged ?? false) && self::onlyPromises($text)) {
+                    $nudged = true;
+                    $contents[] = ['role' => 'model', 'parts' => [['type' => 'text', 'text' => $text]]];
+                    $contents[] = ['role' => 'user', 'parts' => [['type' => 'text', 'text' => '(من السيستم) إنتِ قلتي هتعملي ده بس ما عملتيهوش. اعمليه دلوقتي بالأدوات وهاتي النتيجة نفسها، من غير وعود.']]];
+
+                    continue;
+                }
+
                 if ($response->toolCalls === [] || $last) {
                     break;
                 }
@@ -140,8 +150,11 @@ class AsfooraAgent
                     }
                     $result = AsfooraTools::call($call['name'], $args);
                     // the sorted groups are the files of this answer; the AI only needs their counts
+                    // Live 2026-12-12: November then December were sorted in two calls and the second one's
+                    // tables replaced the first's - his file had only «باقي المرفوض» / «محتاج مراجعة».
+                    // Every sort's groups stay (a title sorted again keeps its newest), the leftovers last.
                     if (isset($result['_tables'])) {
-                        $groupTables = $result['_tables'];
+                        $groupTables = self::keepGroups($groupTables ?? [], $result['_tables']);
                         unset($result['_tables']);
                     }
                     if (isset($result['_action'])) {
@@ -297,6 +310,31 @@ class AsfooraAgent
     }
 
     /** The tabular part of a tool's result, for the Excel export. */
+    /** «هراجعها…», «هجهزلك…», «ثواني…» with no number or table in it: she said what she will do, not the answer */
+    public static function onlyPromises(string $text): bool
+    {
+        $plain = preg_replace('/[\x{064B}-\x{0652}]/u', '', $text);
+
+        return mb_strlen($plain) < 400
+            && preg_match('/(?<!\p{L})(?:ه(?:راجع|جهز|طلع|حسب|شوف|بعت|جيب|عد|رتب|فرز|طلعلك|جهزلك|بعتلك)\p{L}*|ثواني|لحظة|لحظه|استنى|استني)(?!\p{L})/u', $plain) === 1
+            && preg_match('/\d|\|/u', preg_replace('/(?:من|لحد|ل)\s*\d{1,2}\s+\p{L}+|\d{4}/u', '', $plain)) !== 1;
+    }
+
+    /** the groups of every sort in this answer; «باقي…» and «…مراجعة» go after the ones he asked for */
+    public static function keepGroups(array $kept, array $new): array
+    {
+        $byTitle = [];
+        foreach (array_merge($kept, $new) as $table) {
+            $title = (string) ($table['title'] ?? '');
+            unset($byTitle[$title]);
+            $byTitle[$title] = $table;
+        }
+        $leftover = fn ($t) => preg_match('/^باقي|مراجع|غير ذلك|أخرى|اخرى/u', (string) ($t['title'] ?? '')) === 1;
+        $tables = array_values($byTitle);
+
+        return array_merge(array_values(array_filter($tables, fn ($t) => ! $leftover($t))), array_values(array_filter($tables, $leftover)));
+    }
+
     private static function tables(string $tool, array $args, array $result): array
     {
         if (isset($result['error'])) {

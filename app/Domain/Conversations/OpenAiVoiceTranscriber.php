@@ -29,8 +29,8 @@ class OpenAiVoiceTranscriber implements VoiceTranscriber
 
     public function transcribe(MessageMedia $media): TranscriptionResult
     {
-        // Owner: Gemini transcribes only; its transcript is answered by Bormaa in a separate call.
-        if (str_starts_with((string) config('agent.voice_model'), 'gemini-')) return $this->fallback->transcribe($media);
+        // Owner 2026-12-12: «الصوت استخدم مودل ذكي من gpt بدل جيميناي» - GPT hears first whenever an
+        // OpenAI key works; Gemini (agent.voice_model and its backups) only without one.
         $disk = Storage::disk($media->disk);
 
         if (! $disk->exists($media->path) || $disk->size($media->path) > self::MAX_BYTES) {
@@ -43,7 +43,9 @@ class OpenAiVoiceTranscriber implements VoiceTranscriber
             return $this->fallback->transcribe($media);
         }
 
-        $model = (string) (config('agent.voice_model') ?: 'gpt-4o-mini-transcribe');
+        $model = str_starts_with((string) config('agent.voice_model'), 'gpt-')
+            ? (string) config('agent.voice_model')
+            : (string) config('agent.openai_voice_model', 'gpt-4o-transcribe');
 
         try {
             $response = Http::timeout(30)
@@ -63,6 +65,10 @@ class OpenAiVoiceTranscriber implements VoiceTranscriber
 
         if (! $response->successful()) {
             Log::warning('OpenAI transcription rejected', ['status' => $response->status(), 'body' => mb_substr($response->body(), 0, 300)]);
+            // no credit / rate limit: Gemini hears for the next half hour instead of every note waiting on this key
+            if (in_array($response->status(), [401, 429], true)) {
+                $key->update(['cooldown_until' => now()->addMinutes(30), 'last_error' => mb_substr($response->body(), 0, 2000)]);
+            }
 
             return $this->fallback->transcribe($media);
         }

@@ -157,6 +157,18 @@ class OpenAiProvider
                 throw new AiProviderException('OpenAI is temporarily unavailable.', retryable: true);
             }
 
+            // Live 2026-12-12 03:10-05:27: Borminto refused our reasoning level («unsupported_reasoning_effort»)
+            // on every model for two hours and customers went unanswered. The same call goes again
+            // without the level (the provider's default).
+            if ($status === 400 && isset($payload['reasoning_effort']) && str_contains($body, 'reasoning_effort')) {
+                unset($payload['reasoning_effort']);
+                $triedIds = array_diff($triedIds, [$modelRow->id]);
+                $manager->refundReservation($modelRow);
+                Log::warning('Reasoning level refused, retrying without it', ['model' => $modelCode]);
+
+                continue;
+            }
+
             // Another key would get the same 400, but Gemini may not.
             $manager->markError($modelRow, $body, 0);
             Log::error('OpenAI rejected the request', ['model' => $modelCode, 'status' => $status, 'body' => mb_substr($body, 0, 1000)]);

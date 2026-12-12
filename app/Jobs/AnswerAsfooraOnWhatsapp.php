@@ -28,6 +28,10 @@ class AnswerAsfooraOnWhatsapp implements ShouldQueue
 
     public function __construct(public int $answerId, public int $staffId, public int $botId, public string $jid, public ?string $quote)
     {
+        // her own connection waits long enough for a long answer (config queue.connections.asfoora)
+        if (config('queue.default') === 'database') {
+            $this->onConnection(self::QUEUE);
+        }
         $this->onQueue(self::QUEUE);
     }
 

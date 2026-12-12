@@ -67,7 +67,12 @@ class RoutingAiProvider implements AiProvider
         if (! OpenAiProvider::accepts($request) && ! $voiceTranscription) {
             throw new AiProviderException('Audio must be transcribed before building a customer reply.', retryable: true);
         }
-        if ($voiceTranscription) $models = array_values(array_filter($models, fn ($m) => self::providerFor($m) === 'gemini'));
+        // Live 2026-12-11: a voice note had one Gemini model; one 25 s timeout and the owner heard
+        // «ما قدرتش أسمع» four times in ten minutes. Other Gemini models stand behind it.
+        if ($voiceTranscription) {
+            $voiceBackups = array_filter(array_map('trim', explode(',', (string) config('agent.voice_fallback_models'))));
+            $models = array_values(array_unique(array_filter(array_merge([$modelCode], $voiceBackups, $models), fn ($m) => self::providerFor($m) === 'gemini')));
+        }
         $models = self::allowedModels($request, $models);
         if ($models === []) throw new AiProviderException('No permitted model for this purpose.', retryable: false);
 

@@ -33,6 +33,10 @@ return [
     // Voice notes: OpenAI transcription model (gpt-4o-mini-transcribe), with
     // Gemini as the fallback when no OpenAI key works.
     'voice_model' => env('AGENT_VOICE_MODEL', 'gpt-4o-mini-transcribe'),
+    // a Gemini voice model that does not answer in time hands the note to these
+    'voice_fallback_models' => env('AGENT_VOICE_FALLBACK_MODELS', 'gemini-3.5-flash-lite,gemini-3.5-flash'),
+    // GPT hears first whenever an active OpenAI key has credit
+    'openai_voice_model' => env('AGENT_OPENAI_VOICE_MODEL', 'gpt-4o-transcribe'),
 
     // reasoning_effort for a GPT model (OpenAiProvider): minimal|low|medium|high
     'openai_reasoning_effort' => env('AGENT_OPENAI_REASONING_EFFORT', 'minimal'),

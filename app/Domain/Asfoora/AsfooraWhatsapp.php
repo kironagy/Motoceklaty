@@ -149,17 +149,30 @@ class AsfooraWhatsapp
                     return;
                 }
                 $heardOnce = true;
+                // Live 2026-12-11: the voice service timed out and he was told «مش واضح» about clear notes.
+                // A failed service is tried once more, and said as it is.
+                $heard = '';
+                $failed = false;
                 try {
-                    $heard = trim((string) (app(\App\Domain\Conversations\VoiceTranscriber::class)
-                        ->transcribe(new \App\Models\MessageMedia(['disk' => 'local', 'path' => $path, 'mime' => $mime]))->transcript ?? ''));
+                    foreach ([1, 2] as $try) {
+                        $result = app(\App\Domain\Conversations\VoiceTranscriber::class)
+                            ->transcribe(new \App\Models\MessageMedia(['disk' => 'local', 'path' => $path, 'mime' => $mime]));
+                        $failed = $result->status !== 'completed';
+                        $heard = trim((string) ($result->transcript ?? ''));
+                        if (! $failed) {
+                            break;
+                        }
+                    }
                 } catch (\Throwable $e) {
                     report($e);
-                    $heard = '';
+                    $failed = true;
                 } finally {
                     \Illuminate\Support\Facades\Storage::disk('local')->delete($path);
                 }
                 if ($heard === '') {
-                    self::send($botId, $jid, 'ما قدرتش أسمع التسجيل كويس، ابعته تاني أو اكتبلي.', $quote, 'asf_deaf_'.md5((string) $quote));
+                    self::send($botId, $jid, $failed
+                        ? 'خدمة تحويل الصوت مش بترد دلوقتي، مش العيب في التسجيل. ابعته تاني بعد دقيقة أو اكتبلي.'
+                        : 'التسجيل وصل فاضي من غير كلام، ابعته تاني أو اكتبلي.', $quote, 'asf_deaf_'.md5((string) $quote));
 
                     return;
                 }
