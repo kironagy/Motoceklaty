@@ -47,9 +47,15 @@ class BotIntakeHoldTest extends TestCase
 
         Livewire::test(EditDelivery::class, ['record' => $request->id])
             ->fillForm(['status' => 'new_request'])
+            ->call('save');
+        $this->assertSame('paused', $request->refresh()->status);
+
+        // Owner 2026-12-13: the employee makes it «انتظار», not «طلب جديد»
+        Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->fillForm(['status' => 'new'])
             ->call('save')
             ->assertHasNoFormErrors();
-        $this->assertSame('new_request', $request->refresh()->status);
+        $this->assertSame('new', $request->refresh()->status);
         $this->assertFalse($request->isBotIntakeHold());
     }
 

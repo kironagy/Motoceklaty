@@ -1922,9 +1922,10 @@ Forms\Components\Section::make('الملاحظات')
                     return [
                         Forms\Components\Select::make('status')
                             ->label('حالة الطلب')
-                            // a bot hold on his own request: he may cancel it too, not only make it «طلب جديد»
-                            ->options(fn ($record) => $release($record) ? ['paused' => 'متوقف', 'new_request' => 'طلب جديد'] + ($sales($record) ? ['canceled' => 'الطلب ملغي'] : []) : ($sales($record)
-                                ? array_unique([(string) $record->status => static::STATUS_LABELS[$record->status] ?? (string) $record->status, 'new_request' => 'طلب جديد', 'canceled' => 'الطلب ملغي'])
+                            // a bot hold on his own request: he may cancel it too, not only make it «انتظار»
+                            // Owner 2026-12-13: «بدل مايقدر يحول لطلب جديد يحول لانتظار وملغي بس».
+                            ->options(fn ($record) => $release($record) ? ['paused' => 'متوقف', 'new' => 'انتظار'] + ($sales($record) ? ['canceled' => 'الطلب ملغي'] : []) : ($sales($record)
+                                ? array_unique([(string) $record->status => static::STATUS_LABELS[$record->status] ?? (string) $record->status, 'new' => 'انتظار', 'canceled' => 'الطلب ملغي'])
                                 : [
                                 'new' => 'انتظار',
                                 'new_request' => 'طلب جديد',
@@ -1942,7 +1943,7 @@ Forms\Components\Section::make('الملاحظات')
                             ]))
                             ->default('new_request')
                             ->live()
-                            ->helperText(fn ($record) => $record?->isBotIntakeHold() ? 'طلب بوت جديد: راجعه، ولما يبقى تمام خلّيه «طلب جديد».' : null)
+                            ->helperText(fn ($record) => $record?->isBotIntakeHold() ? 'طلب بوت جديد: راجعه، ولما يبقى تمام خلّيه «انتظار».' : null)
                             ->disabled(fn ($record) => ! $isAdmin && ! $release($record) && ! $sales($record))
                             ->dehydrated(fn ($record) => $isAdmin || $release($record) || $sales($record)),
 

@@ -57,11 +57,17 @@ class SalesStatusChangeTest extends TestCase
         $this->assertSame('canceled', $request->status);
         $this->assertStringContainsString('العميل مش بيرد', (string) \App\Filament\Resources\DeliveryResource::reasonText($request->checks_report));
 
+        // Owner 2026-12-13: «طلب جديد» is the admins'; he makes it «انتظار»
         Livewire::test(EditDelivery::class, ['record' => $request->id])
             ->fillForm(['status' => 'new_request'])
+            ->call('save');
+        $this->assertSame('canceled', $request->refresh()->status);
+
+        Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->fillForm(['status' => 'new'])
             ->call('save')
             ->assertHasNoFormErrors();
-        $this->assertSame('new_request', $request->refresh()->status);
+        $this->assertSame('new', $request->refresh()->status);
     }
 
     public function test_only_his_own_request(): void
