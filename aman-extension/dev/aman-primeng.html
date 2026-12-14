@@ -1,0 +1,48 @@
+<!doctype html>
+<html dir="rtl"><head><meta charset="utf-8"><title>Aman PrimeNG mock</title>
+<!-- Dev only: the shape of Aman's new portal lists (Angular + PrimeNG p-select, 2026-12-14). -->
+<script src="chrome-shim.js"></script><script src="../page-hook.js"></script>
+<style>
+p-select{display:inline-block;border:1px solid #999;min-width:180px;padding:4px;cursor:pointer}
+.p-select-overlay{position:absolute;background:#fff;border:1px solid #333}
+li{padding:3px 8px;list-style:none} li:hover{background:#eee}
+.field{margin:12px}
+</style></head><body>
+<form>
+  <div class="field"><p-floatlabel>
+    <p-select formcontrolname="GovernorateId" id="gov"><span role="combobox" class="p-select-label p-select-label-empty">اختر</span></p-select>
+    <label for="gov">المحافظة</label></p-floatlabel></div>
+  <div class="field"><p-floatlabel>
+    <p-select formcontrolname="TownId" id="town"><span role="combobox" class="p-select-label p-select-label-empty">اختر</span></p-select>
+    <label for="town">المدينة</label></p-floatlabel></div>
+  <div class="field"><p-floatlabel><input formcontrolname="CustomerFirstName" id="fn"><label for="fn">الاسم الأول</label></p-floatlabel></div>
+</form>
+<script>
+const DATA = { 'القاهرة': ['مدينة نصر', 'المطرية'], 'الجيزة': ['العمرانية', 'الهرم', 'العياط'] };
+const opts = { gov: () => Object.keys(DATA), town: () => DATA[document.querySelector('#gov .p-select-label').textContent] || [] };
+let open = null;
+function close() { open?.remove(); open = null; }
+document.querySelectorAll('p-select').forEach((ps) => {
+  ps.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (open) return close();
+    open = document.createElement('div'); open.className = 'p-select-overlay';
+    const ul = document.createElement('ul'); ul.className = 'p-select-list'; ul.setAttribute('role', 'listbox');
+    for (const t of opts[ps.id]()) {
+      const li = document.createElement('li'); li.setAttribute('role', 'option'); li.setAttribute('aria-label', t); li.textContent = t;
+      li.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const l = ps.querySelector('.p-select-label'); l.textContent = t; l.classList.remove('p-select-label-empty');
+        if (ps.id === 'gov') { const tl = document.querySelector('#town .p-select-label'); tl.textContent = 'اختر'; tl.classList.add('p-select-label-empty'); }
+        close();
+      });
+      ul.append(li);
+    }
+    open.append(ul); document.body.append(open);
+  });
+  ps.querySelector('[role=combobox]').addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+});
+document.addEventListener('click', close);
+</script>
+<script src="../shared.js"></script><script src="../content.js"></script>
+</body></html>

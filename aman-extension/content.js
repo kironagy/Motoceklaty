@@ -10,9 +10,63 @@
   let myTab = null;
 
   // ---------- element helpers ----------
-  const FIELD_SEL = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), select, textarea';
+  // p-select: Aman's new portal (Angular + PrimeNG, 2026-12-14) has no <select>; its lists are shimmed below
+  const FIELD_SEL = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]), select, textarea, p-select';
   const CLICK_SEL = 'button, a[href], a[onclick], [role=button], input[type=submit], input[type=button], input[type=image]';
   const isCheck = (el) => el.type === 'checkbox' || el.type === 'radio';
+  const isPSel = (el) => el?.tagName === 'P-SELECT';
+  const isSel = (el) => el?.tagName === 'SELECT' || isPSel(el);
+
+  // ---------- PrimeNG p-select as a <select> ----------
+  // The rest of this file reads el.options / el.value / selectedOptions and calls fire(el); on a p-select
+  // these come from its overlay list (opened, read, closed) and fire() clicks the wanted option.
+  let pselPending = Promise.resolve();
+  const pselLabel = (el) => {
+    const l = el.querySelector('.p-select-label');
+    return !l || l.classList.contains('p-select-label-empty') ? '' : clean(l.innerText);
+  };
+  const overlayOptions = () => [...document.querySelectorAll('.p-select-overlay [role=option], .p-select-list [role=option]')]
+    .filter((li) => li.getClientRects().length);
+  const optText = (li) => clean(li.getAttribute('aria-label') || li.innerText, 200);
+  async function pselOpen(el) {
+    if (overlayOptions().length) document.body.click();
+    (el.querySelector('[role=combobox]') || el).click();
+    if (!overlayOptions().length) el.click();
+    return waitFor(() => { const o = overlayOptions(); return o.length ? o : null; }, 6000);
+  }
+  const pselClose = (el) => {
+    const c = el.querySelector('[role=combobox]') || el;
+    c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+  };
+  async function pselLoad(el) {
+    if (el.__amanLoading) return;
+    el.__amanLoading = true;
+    try {
+      const lis = await pselOpen(el);
+      el.__amanOpts = (lis || []).map((li) => { const t = optText(li); return { text: t, value: t }; });
+      pselClose(el);
+    } finally { el.__amanLoading = false; }
+  }
+  async function pselPick(el, want) {
+    const lis = await pselOpen(el);
+    const li = (lis || []).find((x) => norm(optText(x)) === norm(want));
+    if (!li) { pselClose(el); throw new Error('القيمة "' + want + '" مش موجودة في قايمة "' + (labelOf(el) || el.getAttribute('formcontrolname') || '') + '"'); }
+    li.click();
+    await waitFor(() => norm(pselLabel(el)) === norm(want), 3000);
+    // a parent list changed: every list may hold other options now
+    for (const x of document.querySelectorAll('p-select')) x.__amanOpts = null;
+  }
+  function shimPSelect(el) {
+    if (!isPSel(el) || el.__amanShim) return el;
+    el.__amanShim = true;
+    Object.defineProperties(el, {
+      options: { get() { if (!this.__amanOpts) pselLoad(this); return this.__amanOpts || []; } },
+      value: { get() { return this.__amanWant ?? pselLabel(this); }, set(v) { this.__amanWant = String(v); } },
+      selectedIndex: { get() { const t = pselLabel(this); return (this.__amanOpts || []).findIndex((o) => norm(o.text) === norm(t)); } },
+      selectedOptions: { get() { const t = pselLabel(this); return t ? [{ text: t, value: t }] : []; } },
+    });
+    return el;
+  }
 
   const visible = (el) => {
     if (!el || !el.isConnected) return false;
@@ -26,6 +80,9 @@
 
   function labelOf(el) {
     if (el.labels && el.labels[0]) return clean(el.labels[0].innerText);
+    const fl = el.closest('p-floatlabel, p-iftalabel, .p-floatlabel, .form-field, .field, .form-group');
+    const fll = fl && [...fl.querySelectorAll('label')].find((l) => clean(l.innerText) && !l.contains(el));
+    if (fll) return clean(fll.innerText);
     const by = el.getAttribute('aria-labelledby');
     if (by) { const t = by.split(/\s+/).map((id) => document.getElementById(id)?.innerText || '').join(' '); if (clean(t)) return clean(t); }
     const wrap = el.closest('label');
@@ -65,7 +122,7 @@
       tag: el.tagName.toLowerCase(),
       type: el.type || '',
       id: el.id && stableId(el.id) ? el.id : '',
-      name: el.getAttribute('name') || '',
+      name: el.getAttribute('name') || el.getAttribute('formcontrolname') || el.closest('[formcontrolname]')?.getAttribute('formcontrolname') || '',
       label: mode ? '' : labelOf(el),
       aria: el.getAttribute('aria-label') || '',
       placeholder: el.getAttribute('placeholder') || '',
@@ -84,16 +141,20 @@
     const tag = t.tag === '*' ? CLICK_SEL + ', .btn' : t.tag;
     const q = (sel) => { try { return [...document.querySelectorAll(sel)]; } catch { return []; } };
     if (t.id) c.push(document.getElementById(t.id));
-    if (t.name) c.push(...document.getElementsByName(t.name));
+    if (t.name) {
+      c.push(...document.getElementsByName(t.name));
+      const n = CSS.escape(t.name);
+      c.push(...q(`[formcontrolname="${n}"]`), ...q(`[formcontrolname="${n}"] ${t.tag === '*' ? 'input' : t.tag}`));
+    }
     if (t.label) c.push(...q(tag).filter((e) => norm(labelOf(e)) === norm(t.label)));
     if (t.aria) c.push(...q(tag).filter((e) => e.getAttribute('aria-label') === t.aria));
     if (t.placeholder) c.push(...q(tag).filter((e) => e.getAttribute('placeholder') === t.placeholder));
     if (t.text) c.push(...q(tag).filter((e) => norm(textOf(e)) === norm(t.text)));
     if (t.css) c.push(...q(t.css));
     // tag "*": a button known only by its text (added by hand, e.g. the "تأكيد" of Aman's card review box).
-    return c.find((e) => e && (t.tag === '*' || e.tagName.toLowerCase() === t.tag) && visible(e)
+    return shimPSelect(c.find((e) => e && (t.tag === '*' || e.tagName.toLowerCase() === t.tag) && visible(e)
       && (!t.type || (e.type || '') === t.type)
-      && (t.value === undefined || e.value === t.value)) || null;
+      && (t.value === undefined || e.value === t.value)) || null);
   }
 
   async function waitFor(fn, ms = 10000) {
@@ -102,7 +163,7 @@
     return null;
   }
   // the inquiry follow-up (inquiry.js) finds Aman's elements the same way
-  AMAN.dom = { locate, findEl, visible, clean, sleep, waitFor };
+  AMAN.dom = { locate, findEl, visible, clean, sleep, waitFor, pselPick };
 
   // Serialised read-modify-write on one storage key.
   let chain = Promise.resolve();
@@ -240,8 +301,8 @@
       for (const [k, l] of AMAN.DATE_FORMATS) fmt.append(new Option(l, k));
       fmt.value = cur.format || (el.type === 'date' ? 'iso' : 'dmy');
       const smart = document.createElement('input'); smart.type = 'checkbox'; smart.checked = cur.smart !== false;
-      const isSel = el.tagName === 'SELECT';
-      const extras = () => ({ ...(verify.checked ? { verify: true } : {}), format: fmt.value, ...(isSel ? { smart: smart.checked } : {}) });
+      const isSelect = isSel(el);
+      const extras = () => ({ ...(verify.checked ? { verify: true } : {}), format: fmt.value, ...(isSelect ? { smart: smart.checked } : {}) });
       const items = [];
       const add = (grp, label, on, fn) => items.push({ grp, label, on, fn });
 
@@ -251,7 +312,7 @@
         for (const [k, l] of AMAN.CARD_FIELDS) add('من البطاقة (قراءة آلية)', l, cur.type === 'card' && cur.key === k, () => choose({ type: 'card', key: k, ...extras() }));
         for (const g of AMAN.FIELD_GROUPS) for (const [k, l] of g.fields) add(g.label, l, cur.type === 'field' && cur.key === k, () => choose({ type: 'field', key: k, ...extras() }));
         add('تانيين', 'قيمة ثابتة (اكتب أي حاجة)…', cur.type === 'const', () => {
-          const now = el.tagName === 'SELECT' ? el.options[el.selectedIndex]?.text : el.value;
+          const now = isPSel(el) ? pselLabel(el) : el.tagName === 'SELECT' ? el.options[el.selectedIndex]?.text : el.value;
           constRow.hidden = false; constIn.value = cur.type === 'const' ? cur.value : (now || ''); constIn.focus();
         });
       }
@@ -461,7 +522,7 @@
   }
   const srcName = (s) => s.type === 'card' ? 'البطاقة: ' + AMAN.cardLabel(s.key) : AMAN.fieldLabel(s.key);
 
-  function shown(el) { return el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value; }
+  function shown(el) { return isPSel(el) ? pselLabel(el) : el.tagName === 'SELECT' ? (el.options[el.selectedIndex]?.text ?? '') : el.value; }
   const same = (el, v) => norm(shown(el)) === norm(v) || (el.tagName === 'SELECT' && norm(el.value) === norm(v));
 
   // ---- dropdowns: pick the option that the address text names ----
@@ -504,6 +565,7 @@
   // The page hook marks ASP.NET async postbacks; dependent lists reload during them.
   async function settle() {
     // owner 2026-12-02: «بطيئة جدا» - short fixed waits; the busy flag (polled every 50ms) does the real waiting
+    try { await pselPending; } catch {}
     await sleep(150);
     await waitFor(() => document.documentElement.dataset.amanBusy !== '1', 15000);
     await sleep(100);
@@ -546,6 +608,7 @@
       if (amanRejection()) return 'rejected';
       const P = await waitFor(() => findEl(steps[h.p].target), 8000);
       if (!P) break;
+      if (isPSel(P) && !P.__amanOpts) await pselLoad(P);
       if (h.tried.includes(P.value)) {
         const C = await waitFor(() => { const x = findEl(steps[h.c].target); return x && loaded(x) ? x : null; }, 6000);
         const o = C && match(C);
@@ -568,7 +631,10 @@
 
   // Writes without events, so progress is saved before the portal reacts (ASP.NET postbacks reload the page).
   async function setRaw(el, v) {
-    if (el.tagName === 'SELECT') {
+    if (isPSel(el)) {
+      await pselPick(el, String(v));
+      el.__amanWant = undefined;
+    } else if (el.tagName === 'SELECT') {
       const o = await waitFor(() => [...el.options].find((o) => o.value === String(v)) || [...el.options].find((o) => norm(o.text) === norm(v) || norm(o.value) === norm(v)), 8000);
       if (!o) throw new Error('القيمة "' + v + '" مش موجودة في قايمة "' + (labelOf(el) || el.name) + '"');
       el.value = o.value;
@@ -578,6 +644,12 @@
     }
   }
   function fire(el) {
+    if (isPSel(el)) {
+      const want = el.__amanWant;
+      el.__amanWant = undefined;
+      if (want !== undefined && norm(want) !== norm(pselLabel(el))) pselPending = pselPick(el, want).catch(() => {});
+      return;
+    }
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
     el.dispatchEvent(new Event('blur'));
@@ -736,7 +808,7 @@
 
     // A value found by the search below for this list (e.g. district "العياط" under city "المنيب").
     const found = run.override?.[run.i];
-    if (el.tagName === 'SELECT' && found) {
+    if (isSel(el) && found) {
       await waitFor(() => loaded(el), 10000);
       const o = [...el.options].find((x) => x.value === found.value);
       if (o) {
@@ -749,12 +821,12 @@
       }
     }
 
-    if (el.tagName === 'SELECT' && ['field', 'card'].includes(s.type) && s.smart !== false && !s.verify) {
+    if (isSel(el) && ['field', 'card'].includes(s.type) && s.smart !== false && !s.verify) {
       let pick = await chooseSmart(el, s, run);
       const isWorkKey = /^(aman_)?work_/.test(s.key || '');
       if (!pick.option && isWorkKey) {
         // Work area not in the list: the same area as the customer's own, chosen above (owner 2026-11-16).
-        const home = run.recipe.steps.find((x) => x.source?.key === 'applicant_area' && x.target?.tag === 'select');
+        const home = run.recipe.steps.find((x) => x.source?.key === 'applicant_area' && ['select', 'p-select'].includes(x.target?.tag));
         const homeEl = home && findEl(home.target);
         const homeText = homeEl?.selectedOptions?.[0] && !isPlaceholder(homeEl.selectedOptions[0]) ? homeEl.selectedOptions[0].text : '';
         const o = homeText && (exactOption(el, homeText) || optionFromText(el, homeText).option);
@@ -764,9 +836,9 @@
         // Not in this list: Aman may file it one level lower or under another parent. Try every option
         // of the parent list until the value shows up in its child list (owner 2026-11-16).
         const steps = run.recipe.steps;
-        const isSel = (k) => steps[k]?.kind === 'fill' && steps[k]?.target?.tag === 'select';
-        const r = isSel(run.i + 1) ? await hunt(run.i, run.i, run.i + 1, pick.wanted, run)
-          : isSel(run.i - 1) ? await hunt(run.i, run.i - 1, run.i, pick.wanted, run) : null;
+        const listAt = (k) => steps[k]?.kind === 'fill' && ['select', 'p-select'].includes(steps[k]?.target?.tag);
+        const r = listAt(run.i + 1) ? await hunt(run.i, run.i, run.i + 1, pick.wanted, run)
+          : listAt(run.i - 1) ? await hunt(run.i, run.i - 1, run.i, pick.wanted, run) : null;
         if (r === 'rejected') return rejectedBefore(amanRejection());
         if (r && r.c === run.i) {
           // The parent was changed; this list now has the value.
@@ -819,7 +891,7 @@
     if (!row.ok) return fail('"' + what + '" اتكتب فيها "' + row.actual + '" بدل "' + row.expected + '"', row);
     await advance(row);
     fire(el);
-    if (el.tagName === 'SELECT') await settle();
+    if (isSel(el)) await settle();
   }
 
   /** The Aman reference in a message: the number after "رقم العملية/الطلب", else its longest number. */
