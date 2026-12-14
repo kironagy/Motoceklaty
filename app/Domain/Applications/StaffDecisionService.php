@@ -90,7 +90,9 @@ class StaffDecisionService
 
         // Dynamic Links: a request that came from the form gets its data fixed on the form - the
         // same answers reopened with the staff's reason on top (a document is still asked in the chat).
-        if (! $documentType && $action !== self::ACTION_BRANCH && \App\Domain\Forms\FormLinkService::formsMode()
+        // Owner 2026-12-14: no more - the customer does not edit a request he sent («مش عايز العميل
+        // يعدل ع الطلب تاني بعد اما يقدم»); the pause message tells him what is wrong instead.
+        if (false && ! $documentType && $action !== self::ACTION_BRANCH && \App\Domain\Forms\FormLinkService::formsMode()
             && ($submitted = \App\Models\FormLink::where('application_id', $application->id)->where('status', 'submitted')->latest('id')->first())) {
             app(\App\Domain\Forms\FormLinkService::class)->reopenForFix($submitted, trim((string) $reason) ?: 'تصحيح البيانات');
         }

@@ -98,6 +98,12 @@ class FormLink extends Model
             return true;
         }
 
+        // Owner 2026-12-14: «مش عايز العميل يعدل ع الطلب تاني بعد اما يقدم» - his edits were
+        // spoiling requests staff had paused. A sent request is closed to him; staff edit it.
+        if ($this->status === 'submitted') {
+            return false;
+        }
+
         if ($this->status !== 'submitted' || ! $this->installment_request_id
             || ($this->expires_at !== null && ! $this->expires_at->isFuture())) {
             return false;
