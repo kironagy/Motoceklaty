@@ -30,7 +30,7 @@ class ReadOnlyQuery
      * Tables left out of the description sent with every question (the bot's own machinery and the
      * public website) - each call carried ~37k characters of schema. They can still be queried.
      */
-    private const UNDESCRIBED = '/^(ai_|gemini_|teaching_|bot_lessons|agent_|business_memories|eligibility_rules|requirement_fields|document_types|customer_types|customer_attributes|dynamic_form|form_link_answers|form_link_files|legacy_status_mappings|application_(data|documents|events|requirements)|answers|ads|posts|post_comments|sliders|site_settings|newsletter_subscribers|partners|team_members|products|offers|client_reviews|contact_messages|motorcycle_images|message_media|whatsapp_message_jobs|daily_task_files|staff_login_logs|sms_logs|installment_calculators|permission_templates|dashboard_settings|aman_recipes)/';
+    private const UNDESCRIBED = '/^(ai_|gemini_|teaching_|bot_lessons|agent_|business_memories|eligibility_rules|requirement_fields|document_types|customer_types|customer_attributes|dynamic_form|form_link_answers|form_link_files|legacy_status_mappings|application_(data|documents|events|requirements)|answers|ads|posts|post_comments|sliders|site_settings|newsletter_subscribers|partners|team_members|products|offers|client_reviews|contact_messages|motorcycle_images|message_media|whatsapp_message_jobs|daily_task_files|sms_logs|installment_calculators|permission_templates|dashboard_settings|aman_recipes)/';
 
     /** columns named like this are never returned */
     private const SECRET_COLUMN = '/^(password|remember_token|api_key|token|token_hash|auth_token|public_key|qr_code|device_hash)$/i';
@@ -110,7 +110,8 @@ class ReadOnlyQuery
                 throw new \InvalidArgumentException("The table {$table} is private.");
             }
         }
-        if (preg_match('/\b(password|remember_token|api_key|token_hash|auth_token|public_key|qr_code|device_hash)\b/i', $code, $m)) {
+        // device_hash may be counted (owner 2026-12-14: «اتفتحت من كام جهاز»); its value never comes back (SECRET_COLUMN)
+        if (preg_match('/\b(password|remember_token|api_key|token_hash|auth_token|public_key|qr_code)\b/i', $code, $m)) {
             throw new \InvalidArgumentException("The column {$m[1]} is private.");
         }
 

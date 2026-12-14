@@ -197,6 +197,7 @@ class AsfooraGuides
         - checks_report = سبب الحالة، JSON فيه {"aman": ...} (رد أمان) و {"staff": ...} (ملاحظة المعرض). notes ملاحظات. العربي فيه متخزن \\uXXXX، فـ LIKE '%كلمة%' عليه مش بيلاقي حاجة: دوّري بـ JSON_UNQUOTE(JSON_EXTRACT(checks_report,'$.aman')) أو استخدمي reason في requests_with_history.
         - created_at = وقت رفع الطلب، status_updated_at = آخر تغيير حالة (status_updated_by الموظف). deleted_at مش فاضي = محذوف: استبعده دايماً. request_type: bot = من البوت، normal = موظف، fake = تجريبي (مستبعد دايماً).
         - activity_log = سجل التعديلات: subject_type 'App\\\\Models\\\\InstallmentRequest' و subject_id رقم الطلب، causer_id الموظف.
+        - staff_login_logs = كل دخول لموظف على السيستم (staff_id، logged_in_at، ip_address، browser، platform، device_type). «اتفتح من كام جهاز» = COUNT(DISTINCT device_hash) لكل staff_id (الـ device_hash نفسه مش بيرجع، عدّيه بس)، ومعاه الأجهزة: platform + browser + device_type وآخر دخول من كل واحد.
         - whatsapp_conversations / whatsapp_messages = محادثات البوت (direction incoming/outgoing، sender_type customer/bot/staff). whatsapp_bots = أرقام البوت.
         - inventory_items = مكن الخزنة، كل سطر مكنة (chassis_number، engine_number، inventory_id → inventories.warehouse_id → warehouses.name، inventories.product_id → machines). البيعات = sold_at مش فاضي و returned_at فاضي (returned_at مش فاضي = اتعمل عليها مرتجع، مش بيعة؛ المرتجع بيرجّع المكنة كسطر جديد ممكن يفضل عليه اسم العميل القديم).
         - letters = جوابات البيع (sold_by البايع، inventory_item_id سطر الخزنة). المرتجع بيمسح الجواب.
