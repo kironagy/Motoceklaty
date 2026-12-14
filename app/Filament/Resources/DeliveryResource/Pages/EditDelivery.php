@@ -46,6 +46,16 @@ class EditDelivery extends EditRecord
     ];
 }
 
+    /** A file path in the shape a FileUpload keeps its state: [key => path], or [] for none. */
+    public static function uploadState($path): array
+    {
+        if (is_array($path)) {
+            return $path;
+        }
+
+        return filled($path) ? [(string) \Illuminate\Support\Str::uuid() => (string) $path] : [];
+    }
+
     private function normalizeSingleFile($value): ?string
     {
         if ($value === null || $value === '') {
@@ -341,7 +351,9 @@ class EditDelivery extends EditRecord
         $oldPrice = $normalizeFile($old['price_offer_image'] ?? null);
         $newPrice = $normalizeFile($new['price_offer_image'] ?? null);
 
-        $this->data['price_offer_image'] = $newPrice;
+        // Owner 2026-12-14 (#7466 gave 500 after a save): the form keeps an upload as a list
+        // [key => path]; a bare path left here broke the page the moment it re-rendered.
+        $this->data['price_offer_image'] = self::uploadState($newPrice);
 
         $priceChanged = false;
 
@@ -428,9 +440,9 @@ class EditDelivery extends EditRecord
             'guarantor_id_back_image',
         ] as $fileField) {
             if (! array_key_exists($fileField, $this->data) || blank($this->data[$fileField])) {
-                $this->data[$fileField] = $this->record->{$fileField};
+                $this->data[$fileField] = self::uploadState($this->record->{$fileField});
             } else {
-                $this->data[$fileField] = $this->normalizeSingleFile($this->data[$fileField]);
+                $this->data[$fileField] = self::uploadState($this->normalizeSingleFile($this->data[$fileField]));
             }
         }
 
