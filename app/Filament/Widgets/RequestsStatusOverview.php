@@ -46,7 +46,7 @@ class RequestsStatusOverview extends BaseWidget
         $scope = fn ($q) => $q->where('request_type', '!=', 'fake')
             ->when($companies !== null, fn ($q) => $q->whereIn('installment_type', $companies));
 
-        $counts = Cache::remember('dashboard:requests-status-counts:v2'.($companies !== null ? ':'.md5(implode('|', $companies)) : ''), now()->addMinute(), function () use ($scope): array {
+        $counts = Cache::remember('dashboard:requests-status-counts:v3'.($companies !== null ? ':'.md5(implode('|', $companies)) : ''), now()->addMinute(), function () use ($scope): array {
             $byStatus = InstallmentRequest::query()->tap($scope)
                 ->selectRaw('status, COUNT(*) as aggregate')
                 ->groupBy('status')
@@ -55,16 +55,14 @@ class RequestsStatusOverview extends BaseWidget
                 ->all();
 
             $byStatus['__total'] = array_sum($byStatus);
-            $byStatus['__new_normal'] = InstallmentRequest::query()->tap($scope)
-                ->where('status', 'new')
-                ->where('request_type', 'normal')
-                ->count();
 
             return $byStatus;
         });
 
         $total = $counts['__total'] ?? 0;
-        $new = $counts['__new_normal'] ?? 0;
+        // Owner 2026-12-14: «الطلبات اللي بتتحول انتظار مش بتظهر ف الداشبورد» - a bot request the
+        // sales made «انتظار» counts too (was the main requests only); fake ones stay out.
+        $new = $counts['new'] ?? 0;
         $newRequest = $counts['new_request'] ?? 0;
         $pending = $counts['pending'] ?? 0;
         $workCheck = $counts['work_check'] ?? 0;
@@ -81,7 +79,7 @@ class RequestsStatusOverview extends BaseWidget
         return [
             $this->card('إجمالي الطلبات', $total, 'كل الطلبات من غير الفيك', 'heroicon-o-clipboard-document-list', 'total', [2, 5, 8, 6, 12, 10, 15], []),
 
-            $this->card('انتظار', $new, 'طلبات في الانتظار', 'heroicon-o-clock', 'waiting', null, ['new'], 'normal'),
+            $this->card('انتظار', $new, 'طلبات في الانتظار', 'heroicon-o-clock', 'waiting', null, ['new']),
             $this->card('طلب جديد', $newRequest, 'طلبات جديدة', 'heroicon-o-sparkles', 'new-request', null, ['new_request']),
             $this->card('تحت الاستعلام', $pending, 'طلبات تحت الاستعلام', 'heroicon-o-magnifying-glass-circle', 'pending', null, ['pending']),
 
