@@ -25,14 +25,19 @@
     const l = el.querySelector('.p-select-label');
     return !l || l.classList.contains('p-select-label-empty') ? '' : clean(l.innerText);
   };
-  const overlayOptions = () => [...document.querySelectorAll('.p-select-overlay [role=option], .p-select-list [role=option]')]
-    .filter((li) => li.getClientRects().length);
+  // the list's own overlay first (Aman's sits inside the p-select), else the one PrimeNG put on the body
+  const overlayOptions = (el) => {
+    const shownLis = (root) => [...root.querySelectorAll('[role=option]')].filter((li) => li.getClientRects().length);
+    const own = el ? shownLis(el) : [];
+    return own.length ? own : shownLis(document).filter((li) => li.closest('.p-select-overlay, .p-select-list'));
+  };
   const optText = (li) => clean(li.getAttribute('aria-label') || li.innerText, 200);
   async function pselOpen(el) {
     if (overlayOptions().length) document.body.click();
     (el.querySelector('[role=combobox]') || el).click();
-    if (!overlayOptions().length) el.click();
-    return waitFor(() => { const o = overlayOptions(); return o.length ? o : null; }, 6000);
+    if (!overlayOptions(el).length) await sleep(150);
+    if (!overlayOptions(el).length) el.click();
+    return waitFor(() => { const o = overlayOptions(el); return o.length ? o : null; }, 6000);
   }
   const pselClose = (el) => {
     const c = el.querySelector('[role=combobox]') || el;
@@ -79,6 +84,9 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function labelOf(el) {
+    // Aman's new upload boxes all read «اختر من جهازك»; their name is on the box (owner 2026-12-15)
+    const fu = el.closest('app-file-upload');
+    if (fu?.getAttribute('label')) return clean(fu.getAttribute('label'));
     if (el.labels && el.labels[0]) return clean(el.labels[0].innerText);
     const fl = el.closest('p-floatlabel, p-iftalabel, .p-floatlabel, .form-field, .field, .form-group');
     const fll = fl && [...fl.querySelectorAll('label')].find((l) => clean(l.innerText) && !l.contains(el));
@@ -299,7 +307,7 @@
       const verify = document.createElement('input'); verify.type = 'checkbox'; verify.checked = !!cur.verify;
       const fmt = document.createElement('select');
       for (const [k, l] of AMAN.DATE_FORMATS) fmt.append(new Option(l, k));
-      fmt.value = cur.format || (el.type === 'date' ? 'iso' : 'dmy');
+      fmt.value = cur.format || (el.type === 'date' ? 'iso' : el.closest('p-datepicker') ? 'mdy' : 'dmy');
       const smart = document.createElement('input'); smart.type = 'checkbox'; smart.checked = cur.smart !== false;
       const isSelect = isSel(el);
       const extras = () => ({ ...(verify.checked ? { verify: true } : {}), format: fmt.value, ...(isSelect ? { smart: smart.checked } : {}) });
@@ -342,7 +350,7 @@
         const fRow = div('row'); fRow.append(txt('شكل التاريخ:'), fmt);
         fRow.hidden = !(el.type === 'date' || /تاريخ|ميلاد/.test(title) || AMAN.isDateKey(cur.key));
         const sRow = div('row'); sRow.append(smart, txt('اختيار ذكي: لو مش لاقي نفس الكلمة، يدوّر عليها في الخانة دي وبعدين في العنوان التفصيلي'));
-        sRow.hidden = !isSel;
+        sRow.hidden = !isSelect;
         extra.append(constRow, sRow, vRow, fRow);
         const resave = () => { if (step && ['field', 'card'].includes(cur.type)) saveStep(el, { ...cur, ...extras(), ...(verify.checked ? {} : { verify: undefined }) }); };
         verify.onchange = resave; fmt.onchange = resave; smart.onchange = resave;
@@ -480,7 +488,9 @@
         if (s?.source.mode === 'when') return;
         if (field.type === 'radio') {
           // one radio of a group: forget the others' fixed choice
-          for (const other of document.getElementsByName(field.name)) if (other !== field && stepFor(other)?.source.mode !== 'when') saveStep(other, null);
+          const fc = field.closest('[formcontrolname]')?.getAttribute('formcontrolname');
+          const group = field.name ? document.getElementsByName(field.name) : fc ? document.querySelectorAll(`[formcontrolname="${CSS.escape(fc)}"] input[type=radio]`) : [];
+          for (const other of group) if (other !== field && stepFor(other)?.source.mode !== 'when') saveStep(other, null);
           saveStep(field, { type: 'check', mode: 'always' });
         } else {
           saveStep(field, { type: 'check', mode: field.checked ? 'always' : 'never' });
@@ -489,6 +499,8 @@
       return;
     }
 
+    // PrimeNG lists, dates and number spinners open with their own [role=button]s: a field, not a step
+    if (e.target.closest?.('p-select, p-datepicker, p-inputnumber, p-overlay, .p-select-overlay, .p-datepicker-panel, .p-datepicker-overlay')) return;
     const b = e.target.closest?.(CLICK_SEL);
     if (!b) return;
     const page = pagePath();
@@ -650,9 +662,13 @@
       if (want !== undefined && norm(want) !== norm(pselLabel(el))) pselPending = pselPick(el, want).catch(() => {});
       return;
     }
+    // PrimeNG's date box reads typing only after a keydown, and its calendar is closed with Escape
+    const dp = el.closest?.('p-datepicker');
+    if (dp) el.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
     el.dispatchEvent(new Event('blur'));
+    if (dp) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
   }
 
   async function buildFiles(urls) {
