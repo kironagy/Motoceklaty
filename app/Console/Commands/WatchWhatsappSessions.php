@@ -89,59 +89,167 @@ class WatchWhatsappSessions extends Command
         }
 
         $this->line('connected: '.implode(',', $connectedIds).' | down: '.collect($down)->map(fn ($b) => "{$b->id}({$b->session_status})")->implode(','));
+        $this->clearedBut('worker', []);
 
-        if ($restrictedBots !== [] && ! $this->option('quiet-alerts')) {
-            $lines = collect($restrictedBots)->map(fn ($pair) => "• {$pair[0]->name} (#{$pair[0]->id}) - ".(
+        // Owner 2026-12-17: ~200 «واقفة» alerts a day reached him. The key was the whole set of down bots,
+        // so a bot that dropped and came back changed the set and every set was said again each hour.
+        // Now each bot's problem is its own: said when it starts (or starts again after it was fixed),
+        // reminded only after REMIND_HOURS, and never more than DAILY_CAP times a day for one bot.
+        $downIds = collect($down)->map(fn ($b) => 'down:'.$b->id)->all();
+        $restrictedIds = collect($restrictedBots)->map(fn ($p) => 'restricted:'.$p[0]->id)->all();
+        $warnedIds = collect($warned)->map(fn ($w) => 'warned:'.$w[0]->id)->all();
+        $this->clearedBut('down:', $downIds);
+        $this->clearedBut('restricted:', $restrictedIds);
+        $this->clearedBut('warned:', $warnedIds);
+
+        if ($this->option('quiet-alerts')) {
+            return self::SUCCESS;
+        }
+
+        $restrictedDue = array_values(array_filter($restrictedBots, fn ($p) => $this->due('restricted:'.$p[0]->id)));
+        if ($restrictedDue !== []) {
+            $lines = collect($restrictedDue)->map(fn ($pair) => "• {$pair[0]->name} (#{$pair[0]->id}) - ".(
                 ($pair[1]['reachout_timelock'] ?? null)
                     ? 'واتساب منعه يكلّم أرقام جديدة لحد '.\Illuminate\Support\Carbon::parse($pair[1]['reachout_timelock']['until'])->timezone('Africa/Cairo')->format('m-d H:i')
                     : 'وصل للحد اللي واتساب مسموح بيه للمحادثات الجديدة'
             ))->implode("\n");
             $healthy = collect($connectedIds)->diff(collect($restrictedBots)->map(fn ($p) => (int) $p[0]->id))->first();
 
-            $this->alertOnce('restricted:'.collect($restrictedBots)->map(fn ($p) => $p[0]->id)->sort()->implode(','),
+            $this->alertFor(collect($restrictedDue)->map(fn ($p) => 'restricted:'.$p[0]->id)->all(),
                 "⛔ واتساب حاط قيد على الأرقام دي، والبوت وقّف الإرسال منها لحد ما القيد يتشال:\n{$lines}",
                 $healthy);
         }
 
-        if ($warned !== [] && ! $this->option('quiet-alerts')) {
-            $lines = collect($warned)->map(fn ($w) => "• {$w[0]->name} (#{$w[0]->id}) - ".($w[1] === 'first_warning'
+        $warnedDue = array_values(array_filter($warned, fn ($w) => $this->due('warned:'.$w[0]->id, $w[1])));
+        if ($warnedDue !== []) {
+            $lines = collect($warnedDue)->map(fn ($w) => "• {$w[0]->name} (#{$w[0]->id}) - ".($w[1] === 'first_warning'
                 ? 'تحذير أول: البوت هيرد بنص السرعة'
                 : 'تحذير تاني: البوت هيرد بربع السرعة ومش هيرد على الرسايل القديمة')
                 .($w[2] ? ' لحد '.$w[2]->timezone('Africa/Cairo')->format('m-d H:i') : ''))->implode("\n");
 
-            $this->alertOnce('warned:'.collect($warned)->map(fn ($w) => $w[0]->id.$w[1])->sort()->implode(','),
+            $this->alertFor(collect($warnedDue)->map(fn ($w) => 'warned:'.$w[0]->id)->all(),
                 "⚠️ واتساب بعت تحذير للأرقام دي:\n{$lines}", $connectedIds[0] ?? null);
         }
 
-        if ($down !== [] && ! $this->option('quiet-alerts')) {
-            $lines = collect($down)->map(fn (WhatsappBot $b) => "• {$b->name} (#{$b->id}) - ".match ($b->session_status) {
+        $downDue = array_values(array_filter($down, fn (WhatsappBot $b) => $this->due('down:'.$b->id)));
+        if ($downDue !== []) {
+            $why = fn (WhatsappBot $b) => match ($b->session_status) {
                 'logged_out' => 'واتساب عمل تسجيل خروج، محتاج QR جديد',
                 'qr' => 'مستني مسح QR',
                 'not_running' => 'مش شغال على السيرفر، محتاج تشغيل ومسح QR',
                 default => $b->session_status,
-            })->implode("\n");
+            };
+            $lines = collect($downDue)->map(fn (WhatsappBot $b) => "• {$b->name} (#{$b->id}) - ".$why($b)
+                .($this->wasAlerted('down:'.$b->id) ? ' (لسه واقف من '.$this->sinceText('down:'.$b->id).')' : ''))->implode("\n");
+            // the others still down were already said - named in one line, not a new alert
+            $others = collect($down)->reject(fn ($b) => in_array($b, $downDue, true))->map(fn ($b) => $b->name)->implode('، ');
 
-            $this->alertOnce('bots:'.collect($down)->pluck('id')->sort()->implode(','),
-                "⚠️ أرقام واتساب واقفة والعملاء اللي بيكلموها مش بيوصلهم رد:\n{$lines}\nادخل صفحة البوتات وامسح الـ QR. بعد الربط البوت هيرد على الرسايل اللي وصلت وهو واقف.",
+            $this->alertFor(collect($downDue)->map(fn ($b) => 'down:'.$b->id)->all(),
+                "⚠️ أرقام واتساب واقفة والعملاء اللي بيكلموها مش بيوصلهم رد:\n{$lines}"
+                .($others !== '' ? "\n(ولسه واقفين من قبل: {$others})" : '')
+                ."\nادخل صفحة البوتات وامسح الـ QR. بعد الربط البوت هيرد على الرسايل اللي وصلت وهو واقف.",
                 $connectedIds[0] ?? null);
         }
 
         return self::SUCCESS;
     }
 
-    /** Same problem = one alert per hour, never a message every 5 minutes. */
-    private function alertOnce(string $key, string $message, ?int $viaBotId): void
+    /** a problem still there is said again only after this long */
+    public const REMIND_HOURS = 12;
+
+    /** at most this many alerts a day (Cairo) for one problem of one bot */
+    public const DAILY_CAP = 2;
+
+    private const STATE = 'whatsapp-alert-state:';
+
+    /** the problems that were on and are not any more: the next time one of them happens it is new */
+    private function clearedBut(string $prefix, array $stillOn): void
     {
-        if (! Cache::add('whatsapp-session-alert:'.md5($key), true, now()->addHour())) {
+        $index = Cache::get(self::STATE.'index', []);
+        foreach ($index as $key) {
+            if (str_starts_with($key, $prefix) && ! in_array($key, $stillOn, true)) {
+                $state = Cache::get(self::STATE.$key);
+                if ($state && ($state['active'] ?? false)) {
+                    $state['active'] = false;
+                    Cache::forever(self::STATE.$key, $state);
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether this problem is to be said now: it is new (or back after it was fixed, or a different
+     * $variant such as a second warning), or it was said REMIND_HOURS ago - and it was said fewer than
+     * DAILY_CAP times today.
+     */
+    private function due(string $key, ?string $variant = null): bool
+    {
+        $state = Cache::get(self::STATE.$key) ?? [];
+        $today = now('Africa/Cairo')->toDateString();
+        $count = ($state['day'] ?? null) === $today ? (int) ($state['count'] ?? 0) : 0;
+        if (! ($state['active'] ?? false) || ($state['variant'] ?? null) !== $variant) {
+            // a new problem (or back after it was fixed): its own start, not said yet
+            $state = ['since' => now()->timestamp, 'last' => null] + $state;
+        }
+        // on from now, so a problem not said today (the cap) is not «new» again in 5 minutes
+        $this->remember($key, ['active' => true, 'variant' => $variant] + $state);
+
+        return $count < self::DAILY_CAP
+            && (($state['last'] ?? null) === null || now()->timestamp - (int) $state['last'] >= self::REMIND_HOURS * 3600);
+    }
+
+    private function wasAlerted(string $key): bool
+    {
+        return (Cache::get(self::STATE.$key)['last'] ?? null) !== null;
+    }
+
+    private function sinceText(string $key): string
+    {
+        $since = (int) (Cache::get(self::STATE.$key)['since'] ?? now()->timestamp);
+
+        return \Illuminate\Support\Carbon::createFromTimestamp($since)->timezone('Africa/Cairo')->format('m-d h:i A');
+    }
+
+    private function remember(string $key, array $state): void
+    {
+        Cache::forever(self::STATE.$key, $state);
+        $index = Cache::get(self::STATE.'index', []);
+        if (! in_array($key, $index, true)) {
+            $index[] = $key;
+            Cache::forever(self::STATE.'index', $index);
+        }
+    }
+
+    /** sends one alert for these problems and counts it for each of them (only when it went out) */
+    private function alertFor(array $keys, string $message, ?int $viaBotId): void
+    {
+        if (! $this->send($message, $viaBotId)) {
             return;
         }
+        $today = now('Africa/Cairo')->toDateString();
+        foreach ($keys as $key) {
+            $state = Cache::get(self::STATE.$key) ?? ['active' => true, 'since' => now()->timestamp];
+            $count = ($state['day'] ?? null) === $today ? (int) ($state['count'] ?? 0) : 0;
+            $this->remember($key, ['last' => now()->timestamp, 'day' => $today, 'count' => $count + 1] + $state);
+        }
+    }
 
+    /** the worker itself not answering: the same rules, as one problem */
+    private function alertOnce(string $key, string $message, ?int $viaBotId): void
+    {
+        if ($this->due($key)) {
+            $this->alertFor([$key], $message, $viaBotId);
+        }
+    }
+
+    private function send(string $message, ?int $viaBotId): bool
+    {
         $number = config('gemini.alerts.whatsapp_number');
 
         if (! $number || ! $viaBotId) {
             Log::error('WhatsApp session alert not sent (no number or no connected bot)', ['message' => $message]);
 
-            return;
+            return false;
         }
 
         try {
@@ -152,8 +260,12 @@ class WatchWhatsappSessions extends Command
                     'jid' => str_contains($number, '@') ? $number : $number.'@s.whatsapp.net',
                     'message' => $message,
                 ]);
+
+            return true;
         } catch (\Throwable $e) {
             Log::error('WhatsApp session alert failed', ['error' => $e->getMessage()]);
+
+            return false;
         }
     }
 }
