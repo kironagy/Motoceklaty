@@ -10,6 +10,15 @@ class EditTreasuryExpense extends EditRecord
 {
     protected static string $resource = TreasuryExpenseResource::class;
 
+    protected static ?string $breadcrumb = 'تعديل الصرف';
+
+    public function getTitle(): string
+    {
+        $record = $this->getRecord();
+
+        return trim('صرف '.$record->warehouse?->name).' يوم '.$record->expense_date?->format('d/m/Y');
+    }
+
     protected function mutateFormDataBeforeSave(array $data): array
     {
         return TreasuryExpenseResource::mutateFormDataBeforeSave($data);
@@ -28,11 +37,21 @@ class EditTreasuryExpense extends EditRecord
         ]);
     }
 
+    protected function getSaveFormAction(): Actions\Action
+    {
+        return parent::getSaveFormAction()->label('حفظ الصرف');
+    }
+
+    protected function getCancelFormAction(): Actions\Action
+    {
+        return parent::getCancelFormAction()->label('رجوع من غير حفظ');
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Actions\ViewAction::make(),
-            Actions\DeleteAction::make(),
+            Actions\ViewAction::make()->label('رجوع للخزنة')->icon('heroicon-m-arrow-uturn-right'),
+            Actions\DeleteAction::make()->label('حذف اليوم كله')->icon('heroicon-m-trash'),
         ];
     }
 }
