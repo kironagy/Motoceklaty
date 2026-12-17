@@ -100,6 +100,9 @@ class IdCardReader
             Cache::put('aman-words:'.md5($bytes), $result->words, now()->addDays(30));
 
             return $result->text;
+        } catch (\App\Domain\Documents\OcrDisabledException) {
+            // switched off (owner 2026-12-17): the system's own name and number are used
+            return '';
         } catch (OcrException $e) {
             Log::warning('Aman card OCR failed', ['side' => $side, 'error' => $e->getMessage()]);
             $errors[] = 'قراءة '.($side === 'front' ? 'وش' : 'ضهر').' البطاقة فشلت';

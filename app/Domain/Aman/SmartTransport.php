@@ -135,6 +135,8 @@ class SmartTransport
         }
         try {
             $text = $this->ocr->extractText(base64_encode($bytes), Storage::disk('public')->mimeType($path) ?: 'image/jpeg')->text;
+        } catch (\App\Domain\Documents\OcrDisabledException) {
+            return ''; // switched off: known from the work name only
         } catch (OcrException $e) {
             Log::warning('Aman proof photo OCR failed', ['path' => $path, 'error' => $e->getMessage()]);
 

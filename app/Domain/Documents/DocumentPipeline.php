@@ -84,7 +84,7 @@ class DocumentPipeline
         try {
             $ocrText = $this->ocr($media);
         } catch (OcrException $e) {
-            Log::warning('Form document OCR failed', ['media_id' => $media->id, 'error' => $e->getMessage()]);
+            $e instanceof OcrDisabledException || Log::warning('Form document OCR failed', ['media_id' => $media->id, 'error' => $e->getMessage()]);
             $ocrText = '';
         }
 
@@ -127,7 +127,7 @@ class DocumentPipeline
             // content or extracted text (DEC-22) - safe to log so a real
             // failure is never invisible again (this masked a Gemini schema
             // bug in classify() below for a long time).
-            Log::warning('Document OCR failed', ['media_id' => $media->id, 'error' => $e->getMessage()]);
+            $e instanceof OcrDisabledException || Log::warning('Document OCR failed', ['media_id' => $media->id, 'error' => $e->getMessage()]);
 
             // The model reads the image itself; the OCR text only helps it.
             // A Vision outage used to fail every document the customer sent.
@@ -272,7 +272,7 @@ class DocumentPipeline
                 try {
                     return $this->ocr($m);
                 } catch (OcrException $e) {
-                    Log::warning('Document OCR failed', ['media_id' => $m->id, 'error' => $e->getMessage()]);
+                    $e instanceof OcrDisabledException || Log::warning('Document OCR failed', ['media_id' => $m->id, 'error' => $e->getMessage()]);
 
                     return '';
                 }

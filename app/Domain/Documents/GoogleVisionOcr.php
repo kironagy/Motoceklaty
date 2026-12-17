@@ -13,6 +13,10 @@ class GoogleVisionOcr implements OcrProvider
 {
     public function extractText(string $base64Image, string $mime): OcrResult
     {
+        if (! config('agent.ocr.enabled')) {
+            throw new OcrDisabledException('OCR_DISABLED: Google Vision is switched off.');
+        }
+
         $apiKey = config('agent.ocr.google_vision_api_key');
 
         if (! $apiKey) {

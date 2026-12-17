@@ -55,6 +55,8 @@ class IdCardImage
         }
         try {
             $words = $this->ocr->extractText(base64_encode($bytes), $mime)->words;
+        } catch (\App\Domain\Documents\OcrDisabledException) {
+            return []; // switched off: the photo goes as it is
         } catch (OcrException $e) {
             // Not cached: a failed read is tried again on the next upload.
             Log::warning('Aman card image OCR failed', ['path' => $path, 'error' => $e->getMessage()]);

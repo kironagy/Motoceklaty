@@ -431,6 +431,9 @@ return [
     'ocr' => [
         // DEC-22 (agreed): Vision OCR only for document processing, never
         // logged. No default timeout beyond what's already in .env.
+        // Owner 2026-12-17: «عايز اوقف اي استخدام بيتم من خلال الocr» - off unless switched back on.
+        // Off, nothing calls Google: documents are read by the model from the image itself.
+        'enabled' => (bool) env('GOOGLE_VISION_ENABLED', false),
         'google_vision_api_key' => env('GOOGLE_VISION_API_KEY'),
         'timeout' => env('GOOGLE_VISION_TIMEOUT', 60),
     ],

@@ -362,6 +362,11 @@ public function store(Request $request)
 
         try {
             $text = $vision->extractText(base64_encode(file_get_contents($realPath)), $mime)->text;
+        } catch (\App\Domain\Documents\OcrDisabledException) {
+            // switched off (owner 2026-12-17): staff check the photos
+            $this->ocrFailed = true;
+
+            return '';
         } catch (\Throwable $e) {
             // Never log image bytes or text (DEC-22) - only that it failed.
             Log::warning('Website installment OCR unavailable', ['error' => $e->getMessage()]);
