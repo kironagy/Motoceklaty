@@ -413,7 +413,8 @@ class AsfooraTest extends TestCase
         $this->assertStringContainsString('اتنفّذ عند أمان (Active) بمبلغ 57,000', $approved->checks_report['aman']);
         $this->assertSame($owner->id, $approved->status_updated_by);
         $rejected = \App\Models\InstallmentRequest::find($ids[1]);
-        $this->assertSame('rejected', $rejected->status);
+        // Owner 2026-12-17: a «حالة ائتمانية مرفوضة» reject has its own status
+        $this->assertSame('credit_rejected', $rejected->status);
         $this->assertStringContainsString('حاله ائتمانيه مرفوضه', $rejected->checks_report['aman']);
         $this->assertSame('paused', \App\Models\InstallmentRequest::find($ids[2])->status);
         $this->assertSame('pending', \App\Models\InstallmentRequest::find($ids[4])->status);
