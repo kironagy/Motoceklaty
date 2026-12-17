@@ -321,6 +321,32 @@ class OpenAiProvider
 
         $this->closePending($messages, $pending);
 
+        return $this->capImages($messages);
+    }
+
+    /** OpenAI takes at most 8 images per request ("Send up to 8 images in one request."). */
+    public const MAX_IMAGES = 8;
+
+    /**
+     * Keep the newest MAX_IMAGES images; the older ones become a short note, so a customer who sent
+     * many photos still gets an answer instead of a job that fails on every retry.
+     */
+    private function capImages(array $messages): array
+    {
+        $seen = 0;
+
+        for ($i = count($messages) - 1; $i >= 0; $i--) {
+            if (! is_array($messages[$i]['content'] ?? null)) {
+                continue;
+            }
+
+            for ($j = count($messages[$i]['content']) - 1; $j >= 0; $j--) {
+                if (($messages[$i]['content'][$j]['type'] ?? null) === 'image_url' && ++$seen > self::MAX_IMAGES) {
+                    $messages[$i]['content'][$j] = ['type' => 'text', 'text' => '[صورة قديمة مش معروضة هنا (الحد 8 صور في الطلب) - لو محتاجها اطلبها من العميل تاني]'];
+                }
+            }
+        }
+
         return $messages;
     }
 
