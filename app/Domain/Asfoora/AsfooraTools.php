@@ -310,6 +310,15 @@ class AsfooraTools
                 'parameters' => ['type' => 'object', 'properties' => new \stdClass],
             ],
             [
+                'name' => 'send_request_documents',
+                'description' => 'Sends the photos of one request\'s documents as WhatsApp images (owner 2026-12-17: «ابعتيلي صورة بطاقة العميل بتاع طلب 5113»): the customer\'s national ID (front/back), the guarantor\'s, salary slip, pension statement, ... In a WhatsApp chat they go to that chat; from the page, to his WhatsApp numbers. Only when he asks in his message, for a request number he wrote or a tool returned - never a number you guessed. Say exactly what the result says was sent and what is missing.',
+                'parameters' => ['type' => 'object', 'properties' => [
+                    'id' => ['type' => 'integer', 'description' => 'The request number.'],
+                    'documents' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys(self::DOCUMENTS)],
+                        'description' => 'Which: id_front/id_back = the customer\'s national ID (default both), guarantor_id_front/back, salary_slip, pension, commercial_reg, tax_card, medical_card, price_offer, selfie, income_proof, place, all.'],
+                ], 'required' => ['id']],
+            ],
+            [
                 'name' => 'request_details',
                 'description' => 'Everything about one request by its number: its fields, the customer, the employee, and its log (who changed what and when).',
                 'parameters' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']], 'required' => ['id']],
@@ -369,6 +378,7 @@ class AsfooraTools
                 'remember' => ['saved' => \App\Models\AsfooraMemory::create(['content' => mb_substr(trim((string) ($args['content'] ?? '')), 0, 1000), 'created_by' => auth()->id()])->id],
                 'forget' => ['deleted' => (bool) \App\Models\AsfooraMemory::whereKey((int) ($args['id'] ?? 0))->delete()],
                 'request_details' => self::details((int) ($args['id'] ?? 0)),
+                'send_request_documents' => self::sendDocuments($args),
                 'system_actions' => self::actions($args),
                 'extension_uploads' => self::extensionUploads($args),
                 'showroom_actions' => self::showroomActions($args),
@@ -1356,6 +1366,125 @@ class AsfooraTools
             ])->all();
 
         return ['request' => $fields, 'log' => $log];
+    }
+
+    /** what he can ask for => [the request's column, what it is called, the bot's document type, party] */
+    public const DOCUMENTS = [
+        'id_front' => ['applicant_id_image', 'بطاقة العميل (وش)', 'national_id_front', 'applicant'],
+        'id_back' => ['applicant_id_back_image', 'بطاقة العميل (ضهر)', 'national_id_back', 'applicant'],
+        'guarantor_id_front' => ['guarantor_id_image', 'بطاقة الضامن (وش)', 'national_id_front', 'guarantor'],
+        'guarantor_id_back' => ['guarantor_id_back_image', 'بطاقة الضامن (ضهر)', 'national_id_back', 'guarantor'],
+        'salary_slip' => ['salary_slip_file', 'مفردات المرتب', 'salary_slip', 'applicant'],
+        'pension' => ['pension_statement_file', 'بيان المعاش', 'pension_statement', 'applicant'],
+        'commercial_reg' => ['commercial_reg_file', 'السجل التجاري', 'commercial_register', 'applicant'],
+        'tax_card' => ['tax_card_file', 'البطاقة الضريبية', 'tax_card', 'applicant'],
+        'medical_card' => ['medical_card_image', 'كارت الميديكال', null, 'applicant'],
+        'price_offer' => ['price_offer_image', 'عرض السعر', null, 'applicant'],
+        'selfie' => ['selfie_image', 'صورة العميل (سيلفي)', null, 'applicant'],
+        'income_proof' => ['free_income_proof_images', 'إثبات الدخل', null, 'applicant'],
+        'place' => ['place_video', 'صور مكان الشغل', null, 'applicant'],
+        'all' => [null, 'كل المستندات', null, null],
+    ];
+
+    /**
+     * Owner 2026-12-17: «ابعتيلي صورة بطاقة العميل» about a request - the photos themselves on WhatsApp.
+     * From the request's own columns; one the bot collected but never copied there, from the bot's
+     * application. Only what was really found is said sent.
+     */
+    private static function sendDocuments(array $args): array
+    {
+        $actor = self::actor();
+        $id = (int) ($args['id'] ?? 0);
+        $request = InstallmentRequest::withTrashed()->find($id);
+        if (! $request) {
+            throw new \InvalidArgumentException("No request #{$id}. Do not guess a number: ask him which request.");
+        }
+        $wanted = array_values(array_unique(array_filter((array) ($args['documents'] ?? []), fn ($d) => isset(self::DOCUMENTS[$d]))));
+        if ($wanted === [] || in_array('all', $wanted, true)) {
+            $wanted = $wanted === [] ? ['id_front', 'id_back'] : array_keys(array_diff_key(self::DOCUMENTS, ['all' => 1]));
+        }
+        $all = (array) ($args['documents'] ?? []) !== [] && in_array('all', (array) $args['documents'], true);
+
+        $public = \Illuminate\Support\Facades\Storage::disk('public');
+        $items = [];
+        $missing = [];
+        foreach ($wanted as $key) {
+            [$column, $label, $type, $party] = self::DOCUMENTS[$key];
+            $paths = array_values(array_filter(array_map(fn ($p) => is_string($p) ? trim($p) : null, (array) ($request->{$column} ?? []))));
+            $found = 0;
+            foreach (array_slice($paths, 0, 6) as $i => $path) {
+                if (! $public->exists($path)) {
+                    continue;
+                }
+                $items[] = self::mediaItem(asset('storage/'.$path), $path, "طلب #{$request->id} - {$label}".(count($paths) > 1 ? ' '.($i + 1) : ''));
+                $found++;
+            }
+            if ($found === 0 && $type && ($media = self::botDocument($request->id, $type, $party))) {
+                $items[] = self::mediaItem(...self::publicCopy($media), caption: "طلب #{$request->id} - {$label}");
+                $found++;
+            }
+            if ($found === 0 && ! $all) {
+                $missing[] = $label;
+            }
+        }
+        $sent = array_map(fn ($i) => $i['caption'], $items);
+        if ($items === []) {
+            return ['error' => "طلب #{$request->id} مالوش صور متسجلة من دول: ".implode('، ', $missing ?: [self::DOCUMENTS['all'][1]]).'. ما اتبعتش حاجة.', 'missing' => $missing];
+        }
+
+        $chat = \App\Models\AsfooraChat::find(self::$chatId);
+        if ($chat && filled($chat->whatsapp_jid) && $chat->whatsapp_bot_id) {
+            if (! AsfooraWhatsapp::sendMedia((int) $chat->whatsapp_bot_id, $chat->whatsapp_jid, $items, 'asf_docs_'.(self::$answerId ?? 0).'_'.$request->id.'_'.md5(implode('|', $sent)))) {
+                return ['error' => 'رقم الواتساب ما قبلش الصور دلوقتي (سيرفر الواتساب). ما اتبعتش حاجة - جرّب تاني كمان شوية.'];
+            }
+            $to = 'المحادثة دي';
+        } else {
+            $phones = \App\Jobs\SendOwnerWhatsapp::numbers($actor->notify_whatsapp);
+            if ($phones === []) {
+                throw new \InvalidArgumentException('No WhatsApp number is set for him. Ask him for the number, then whatsapp_alerts.');
+            }
+            \App\Jobs\SendOwnerWhatsapp::to($actor, '', 'docs:'.$request->id.':'.md5(implode('|', $sent)).':'.now()->timestamp, null, $items);
+            $to = implode('، ', array_map(fn ($p) => '0'.substr($p, 2), $phones));
+        }
+
+        return ['request' => $request->id, 'customer' => $request->applicant_name, 'sent' => $sent, 'missing' => $missing, 'sent_to' => $to]
+            + ($request->trashed() ? ['note' => 'الطلب ده محذوف من السيستم.'] : []);
+    }
+
+    private static function mediaItem(string $url, string $path, string $caption): array
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $pdf = $ext === 'pdf';
+
+        return ['url' => $url, 'path' => $path, 'type' => $pdf ? 'document' : 'image', 'mime' => ['pdf' => 'application/pdf', 'png' => 'image/png', 'webp' => 'image/webp'][$ext] ?? 'image/jpeg',
+            'filename' => basename($path), 'caption' => $caption];
+    }
+
+    /** the photo the bot collected for this request's application, of this type and party */
+    private static function botDocument(int $requestId, string $type, string $party): ?\App\Models\MessageMedia
+    {
+        $doc = \App\Models\ApplicationDocument::query()
+            ->whereIn('application_id', \App\Models\Application::where('installment_request_id', $requestId)->pluck('id'))
+            ->where('party', $party)
+            ->where(fn ($q) => $q->where('detected_type_key', $type)->orWhere('expected_type_key', $type))
+            ->whereNotNull('media_id')->latest('id')->first();
+        $media = $doc?->media;
+
+        return $media && \Illuminate\Support\Facades\Storage::disk($media->disk ?: 'local')->exists($media->path) ? $media : null;
+    }
+
+    /** a private photo copied where the worker can fetch it (the reports folder is emptied after two days) */
+    private static function publicCopy(\App\Models\MessageMedia $media): array
+    {
+        $disk = $media->disk ?: 'local';
+        if ($disk === 'public') {
+            return [asset('storage/'.$media->path), $media->path];
+        }
+        $ext = pathinfo($media->path, PATHINFO_EXTENSION) ?: 'jpg';
+        $path = \App\Jobs\SendOwnerWhatsapp::REPORTS_DIR.'/'.\Illuminate\Support\Str::random(32).'.'.$ext;
+        \Illuminate\Support\Facades\Storage::disk('public')->put($path, \Illuminate\Support\Facades\Storage::disk($disk)->get($media->path));
+
+        return [asset('storage/'.$path), $path];
     }
 
     /** Owner 2026-11-30: a request filed through her - see RequestDraft. */

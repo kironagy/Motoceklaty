@@ -137,7 +137,8 @@ class AsfooraOnDemandTest extends TestCase
         $this->say($fake, ['اتغير طلبين']);
         $this->app->instance(AiProvider::class, $fake);
 
-        $answer = app(AsfooraAgent::class)->answer($chat, 'حدثلي الحالات دي');
+        // (the numbers are in his message: a request number nobody said is not touched - AsfooraStaffAndDocumentsTest)
+        $answer = app(AsfooraAgent::class)->answer($chat, "حدثلي الحالات دي: {$ids[0]} غير مقيم، {$ids[1]} ورق نشاط، {$ids[2]} و 999999 مرفوض");
 
         $this->assertStringContainsString('🧾 اللي اتنفذ فعلاً', $answer->content);
         $this->assertStringContainsString('اتغيرت حالة 2 طلب', $answer->content);

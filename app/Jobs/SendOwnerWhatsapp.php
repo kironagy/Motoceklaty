@@ -36,7 +36,8 @@ class SendOwnerWhatsapp implements ShouldQueue
     public const MAX_NUMBERS = 3;
 
     /** @param  int|null  $messageId  the «عصفورة» message the report is; its tables go with it as an Excel file */
-    public function __construct(public int $staffId, public string $text, public ?string $key = null, public ?string $phone = null, public ?int $messageId = null)
+    /** @param  list<array>  $media  photos to send after the text (owner 2026-12-17: «ابعتيلي صورة بطاقة العميل») */
+    public function __construct(public int $staffId, public string $text, public ?string $key = null, public ?string $phone = null, public ?int $messageId = null, public array $media = [])
     {
     }
 
@@ -136,10 +137,10 @@ class SendOwnerWhatsapp implements ShouldQueue
     }
 
     /** @param  \App\Models\AsfooraMessage|null  $message  the report itself: its tables go as an Excel file */
-    public static function to(Staff $staff, string $text, ?string $key = null, ?\App\Models\AsfooraMessage $message = null): void
+    public static function to(Staff $staff, string $text, ?string $key = null, ?\App\Models\AsfooraMessage $message = null, array $media = []): void
     {
         foreach (self::numbers($staff->notify_whatsapp) as $phone) {
-            self::dispatch($staff->id, $text, $key ? $key.':'.$phone : null, $phone, $message?->id)->afterCommit();
+            self::dispatch($staff->id, $text, $key ? $key.':'.$phone : null, $phone, $message?->id, $media)->afterCommit();
         }
     }
 
@@ -157,8 +158,14 @@ class SendOwnerWhatsapp implements ShouldQueue
 
             return;
         }
-        $delivery->deliverForConversation($conversation, ['messages' => [$this->text]], 'system',
-            requireAgentEnabled: false, dedupeKey: $this->key ? 'owner:'.$this->key : null);
+        if (trim($this->text) !== '') {
+            $delivery->deliverForConversation($conversation, ['messages' => [$this->text]], 'system',
+                requireAgentEnabled: false, dedupeKey: $this->key ? 'owner:'.$this->key : null);
+        }
+        if ($this->media !== []) {
+            $delivery->deliverForConversation($conversation, ['media' => $this->media], 'system',
+                requireAgentEnabled: false, dedupeKey: $this->key ? 'owner:'.$this->key.':media' : null);
+        }
 
         // Owner 2026-11-27: «ومعاه ملف اكسيل فيه نفس التقرير»
         if ($file = $this->excel()) {

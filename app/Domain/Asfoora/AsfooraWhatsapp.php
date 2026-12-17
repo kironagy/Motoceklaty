@@ -119,10 +119,16 @@ class AsfooraWhatsapp
         }
 
         $quoted = $m['quoted'] ?? null;
-        // he answers a colleague's message with her mention: that message is what he asks about
-        $about = is_array($quoted) && filled($quoted['text'] ?? null) && empty($quoted['from_me'])
-            ? "\n\n[بيرد ".($group ? 'في جروب الشغل ' : '').'على رسالة'.(filled($quoted['name'] ?? null) ? ' من '.$quoted['name'] : '').': «'.mb_substr(trim($quoted['text']), 0, 12000).'»]'
-            : '';
+        // he answers a colleague's message with her mention: that message is what he asks about.
+        // Live 2026-12-17: akera answered HER message in the group («الطلبات دي مع مين من الموظفين») - it was
+        // her answer to El Hawi, so it was not in akera's own chat with her, and she made up three request
+        // numbers. Her own message he answers goes with the question too.
+        $about = '';
+        if (is_array($quoted) && filled($quoted['text'] ?? null)) {
+            $about = empty($quoted['from_me'])
+                ? "\n\n[بيرد ".($group ? 'في جروب الشغل ' : '').'على رسالة'.(filled($quoted['name'] ?? null) ? ' من '.$quoted['name'] : '').': «'.mb_substr(trim($quoted['text']), 0, 12000).'»]'
+                : "\n\n[بيرد ".($group ? 'في جروب الشغل ' : '').'على رسالة منك إنتِ (عصفورة)، و«دي/دول» في سؤاله يقصد اللي فيها: «'.mb_substr(trim($quoted['text']), 0, 6000).'»]';
+        }
 
         // Owner 2026-12-01: photos (and PDFs) go on the request he is filing, like the page's 📎
         $media = array_values(array_filter((array) ($m['media'] ?? []), 'is_array'));
@@ -189,7 +195,8 @@ class AsfooraWhatsapp
 
         // Live 2026-12-06: «؟؟» and «لسه برضو» while a big answer was being made each started the whole
         // question again (and starved the customers' bot of AI keys). A nudge is answered with where it stands.
-        if ($about === '' && $files === [] && ($busy = self::busyWith($chat, $text))) {
+        // (a «لسه؟» answering her own message is a nudge too)
+        if (($about === '' || ! empty($quoted['from_me'])) && $files === [] && ($busy = self::busyWith($chat, $text))) {
             self::send($botId, $jid, $busy, $quote, 'asf_busy_'.md5((string) $quote));
 
             return 'busy';
@@ -359,13 +366,19 @@ class AsfooraWhatsapp
         self::send($botId, $jid, $text, null, $clientId);
     }
 
+    /** photos (or PDFs) to this chat; false when the worker did not take them */
+    public static function sendMedia(int $botId, string $jid, array $items, string $clientId): bool
+    {
+        return self::post('/send-media-items', ['bot_id' => (string) $botId, 'jid' => $jid, 'media_items' => array_values($items), 'client_id' => $clientId]);
+    }
+
     public static function send(int $botId, string $jid, string $text, ?string $quote, string $clientId): void
     {
         // instant: her number talks to the owners only, so the customer pacing does not apply
         self::post('/send-message', ['bot_id' => (string) $botId, 'jid' => $jid, 'message' => $text, 'quoted_message' => $quote, 'client_id' => $clientId, 'instant' => true]);
     }
 
-    private static function post(string $endpoint, array $payload): void
+    private static function post(string $endpoint, array $payload): bool
     {
         try {
             $response = Http::connectTimeout(10)->timeout(300)
@@ -373,9 +386,15 @@ class AsfooraWhatsapp
                 ->post(config('services.whatsapp.worker_url').$endpoint, $payload);
             if (! $response->successful() || ! $response->json('ok')) {
                 Log::warning('Asfoora WhatsApp send failed', ['endpoint' => $endpoint, 'jid' => $payload['jid'], 'status' => $response->status(), 'body' => mb_substr($response->body(), 0, 300)]);
+
+                return false;
             }
+
+            return true;
         } catch (\Throwable $e) {
             Log::warning('Asfoora WhatsApp send failed', ['endpoint' => $endpoint, 'jid' => $payload['jid'], 'error' => $e->getMessage()]);
+
+            return false;
         }
     }
 }

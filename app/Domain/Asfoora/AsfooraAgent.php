@@ -26,7 +26,7 @@ class AsfooraAgent
     public const PENDING_MINUTES = 15;
 
     /** the tools that change something (the rest only read) */
-    public const COMMAND_TOOLS = ['change_status', 'transfer_requests', 'add_deduction', 'cancel_deduction', 'record_change', 'move_machine', 'aman_sheet_changes', 'whatsapp_send', 'request_draft_submit'];
+    public const COMMAND_TOOLS = ['change_status', 'transfer_requests', 'add_deduction', 'cancel_deduction', 'record_change', 'move_machine', 'aman_sheet_changes', 'whatsapp_send', 'request_draft_submit', 'send_request_documents'];
 
     public function __construct(private readonly AiProvider $ai)
     {
@@ -91,6 +91,8 @@ class AsfooraAgent
         $asked = $history->last(fn ($m) => $m->role === 'user');
         $topics = $asked ? AsfooraGuides::topicsFor((string) $asked->content, isset($asked->meta['file']), ! empty($asked->meta['images'])) : [];
         $receipts = [];
+        // numbers in his photos or sheet are not in the text: no guard then
+        $guessable = ! $history->contains(fn ($m) => $m->role === 'user' && (! empty($m->meta['images']) || isset($m->meta['file'])));
 
         $calls = [];
         $actionId = null;
@@ -148,7 +150,13 @@ class AsfooraAgent
                     if ($call['name'] === 'make_report_files') {
                         $args = $groupArgs = self::mergeGroups($groupArgs, $args);
                     }
-                    $result = AsfooraTools::call($call['name'], $args);
+                    // Live 2026-12-17: asked about «الطلبات دي» with no list in the chat, she looked up three
+                    // request numbers nobody had said and answered about them. A request number she did not
+                    // get from him or from a tool is not looked up: she is told to ask him.
+                    $invented = $guessable ? self::inventedIds($call['name'], $args, $contents) : [];
+                    $result = $invented !== []
+                        ? ['error' => 'أرقام الطلبات دي ما جاتش في كلامه ولا في نتيجة أي أداة: #'.implode('، #', $invented).'. ما تخترعيش أرقام طلبات. لو مش واضح يقصد أنهي طلبات اسأليه («أنهي طلبات؟ ابعتلي أرقامها أو رد على الرسالة اللي فيها»)، أو دوري عليها بأداة بالاسم أو التليفون الأول.']
+                        : AsfooraTools::call($call['name'], $args);
                     // the sorted groups are the files of this answer; the AI only needs their counts
                     // Live 2026-12-12: November then December were sorted in two calls and the second one's
                     // tables replaced the first's - his file had only «باقي المرفوض» / «محتاج مراجعة».
@@ -206,7 +214,7 @@ class AsfooraAgent
 
         // Live 2026-12-01: she said a deduction was removed without calling anything - a «done» with no command behind it is flagged
         if (! collect($calls)->contains(fn ($c) => in_array($c['tool'] ?? '', self::COMMAND_TOOLS, true))
-            && preg_match('/(?<!\p{L})(?:ات(?:شال|لغ[تى]|مسح|حذف|نف+ذ|حو+ل|خصم|غير)|شيلت|لغيت|مسحت|نزلت\s+(?:ال)?خصم|خصمت|حو+لت\s+(?:ال)?طلب|غيرت\s+(?:ال)?حال)/u', preg_replace('/[\x{064B}-\x{0652}]/u', '', $text))) {
+            && preg_match('/(?<!\p{L})(?:ات(?:شال|لغ[تى]|مسح|حذف|نف+ذ|حو+ل|خصم|غير)|شيلت|لغيت|مسحت|نزلت\s+(?:ال)?خصم|خصمت|حو+لت\s+(?:ال)?طلب|غيرت\s+(?:ال)?حال|اتبعت(?:ت|لك)?\s+(?:ال)?صور|بعت(?:ت|هالك|هملك|لك)\s+(?:ال)?صور)/u', preg_replace('/[\x{064B}-\x{0652}]/u', '', $text))) {
             $text .= "\n\n⚠️ ملحوظة من السيستم: ما اتنفذش أي أمر في الرد ده، فمفيش حاجة اتغيرت.";
         }
 
@@ -263,6 +271,8 @@ class AsfooraAgent
             'cancel_deduction' => empty($r['cancelled']) ? '- ما اتلغاش أي خصم' : '- اتلغى الخصم',
             'move_machine' => '- نقل مكنة (شاسيه '.($r['chassis'] ?? '؟').') من '.($r['from'] ?? '؟').' لـ '.($r['to'] ?? '؟'),
             'whatsapp_send' => '- اتبعت واتساب لـ '.implode('، ', (array) ($r['sent_to'] ?? [])),
+            'send_request_documents' => '- اتبعت على الواتساب ('.($r['sent_to'] ?? '؟').'): '.implode('، ', (array) ($r['sent'] ?? []))
+                .(! empty($r['missing']) ? "\n  - مش موجود على الطلب: ".implode('، ', (array) $r['missing']) : ''),
             'record_change' => '- تغيير متجهز ومستني «نفّذ» (لسه ما اتنفذش)',
             'request_draft_submit' => isset($r['request_id']) ? '- اترفع طلب #'.$r['request_id'] : '- رفع الطلب: '.mb_substr(json_encode($r, JSON_UNESCAPED_UNICODE), 0, 200),
             'aman_sheet_changes' => isset($r['applied'])
@@ -310,6 +320,37 @@ class AsfooraAgent
     }
 
     /** The tabular part of a tool's result, for the Excel export. */
+    /** the tools' request-number arguments */
+    private const REQUEST_ID_ARGS = ['requests_with_history' => 'ids', 'system_actions' => 'ids', 'change_status' => 'ids', 'transfer_requests' => 'ids',
+        'request_details' => 'id', 'send_request_documents' => 'id'];
+
+    /**
+     * The request numbers in a tool call that appear nowhere in the conversation (his words, the message
+     * he answers, earlier answers, every tool result so far).
+     *
+     * @return list<int>
+     */
+    public static function inventedIds(string $tool, array $args, array $contents): array
+    {
+        if (! isset(self::REQUEST_ID_ARGS[$tool])) {
+            return [];
+        }
+        $ids = array_map('intval', (array) ($args[self::REQUEST_ID_ARGS[$tool]] ?? []));
+        if ($tool === 'change_status') {
+            $ids = array_merge($ids, array_map(fn ($it) => (int) ($it['id'] ?? 0), array_filter((array) ($args['items'] ?? []), 'is_array')));
+        }
+        $ids = array_values(array_unique(array_filter($ids)));
+        if ($ids === []) {
+            return [];
+        }
+        // what she herself asked a tool for is not a source (the call being checked is already in $contents)
+        $said = array_map(fn ($c) => array_values(array_filter((array) ($c['parts'] ?? []), fn ($p) => ($p['type'] ?? '') !== 'tool_call')), $contents);
+        preg_match_all('/\d+/', json_encode($said, JSON_UNESCAPED_UNICODE) ?: '', $m);
+        $known = array_flip(array_map('intval', $m[0]));
+
+        return array_values(array_filter($ids, fn ($id) => ! isset($known[$id])));
+    }
+
     /** «هراجعها…», «هجهزلك…», «ثواني…» with no number or table in it: she said what she will do, not the answer */
     public static function onlyPromises(string $text): bool
     {
@@ -447,7 +488,11 @@ class AsfooraAgent
     - قبل ما تشتغلي على موضوع من المواضيع تحت ومش متحمّل، اقري تعليماته بـ guide. قبل SQL على جدول ما شفتيش أعمدته، table_columns.
     - run_sql: قراءة بس، جملة SELECT واحدة، من غير تعليقات، أسامي الأعمدة بالعربي (AS `رقم الطلب`). التواريخ بتوقيت القاهرة: اكتبي التاريخ نفسه، مش NOW() ولا CURDATE(). لو رجع خطأ صلّحي وجربي تاني.
     - اسم موظف زي ما بيناديه (محمود = mahmoud، حفني = hefny): دوري في قايمة الموظفين بالاسم والإيميل والنطق. لقيتي واحد؟ اشتغلي عليه وقولي في سطر افترضتي مين. أكتر من واحد؟ اسأليه. فلتر staff في الأدوات بياخد رقم الموظف (الأضمن).
-    - ما تقوليش أبداً «اتعمل / اتغير / اتحوّل / اتشال / اتخصم / اتنفذ» غير لو أداة في الرد ده رجعت إنها عملته. السيستم بيكتب تحت ردك «اللي اتنفذ فعلاً» من نتيجة الأدوات.
+    - ما تقوليش أبداً «اتعمل / اتغير / اتحوّل / اتشال / اتخصم / اتنفذ / اتبعت» غير لو أداة في الرد ده رجعت إنها عملته. السيستم بيكتب تحت ردك «اللي اتنفذ فعلاً» من نتيجة الأدوات.
+    - «الطلبات دي / دول / الطلب ده / العميل ده»: يقصد طلبات اتذكرت بأرقامها في المحادثة أو في الرسالة اللي بيرد عليها. مش لاقية أرقامها قدامك؟ اسأليه «أنهي طلبات؟» - ما تختاريش طلبات من عندك أبداً، ولا تدوري على «آخر طلبات» وتقولي إنها هي. أي رقم طلب بتبعتيه لأداة لازم يكون مكتوب في كلامه أو راجع من أداة.
+    - «الطلب مع مين / مع مين من الموظفين / مين صاحبه»: صاحب الطلب دلوقتي = staff_id (current_staff في requests_with_history أو staff_name في request_details). لو هو حساب ركن («متوقف»، «مرفوض»، «موافقه»...) قولي كده، وآخر موظف حقيقي كان معاه = taken_from، ومين رفعه = uploaded_by. الاسم زي ما رجع من الأداة بالظبط، طلب طلب. طلب الأداة ما رجعتهوش = «مش لاقيه»، مش تخمين.
+    - مش متأكدة أو الأداة ما رجعتش اللي محتاجاه؟ قولي «مش متأكدة» أو «مش لاقية» صريح، وقولي ناقص إيه. ده أحسن من أي إجابة مألفة.
+    - «ابعتيلي صورة البطاقة / مستندات طلب كذا»: send_request_documents برقم الطلب (لو الرقم مش واضح اسأليه). قولي اللي اتبعت واللي مش موجود من نتيجتها بالظبط.
 
     ## أسلوب الكلام
     - زي زميل شغل شاطر بيحكيله اللي لقاه: عامية مصرية، جمل قصيرة، الأسماء زي ما هي في السيستم (Manga، El Joo، beso ...).
