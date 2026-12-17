@@ -1,5 +1,4 @@
 @php
-    use App\Filament\Resources\TreasuryExpenseResource as Resource;
     use App\Support\Treasury;
 
     $peakIn = $days->max('income');
@@ -62,39 +61,9 @@
                     @endif
                 </header>
 
-                {{-- expenses, day by day --}}
+                {{-- expenses: where the money went, then a receipt per day --}}
                 <div id="mg-tr-out" role="tabpanel" aria-labelledby="mg-tr-tab-out" x-show="tab === 'out'">
-                    @forelse ($expenses as $expense)
-                        @php $dayText = mb_strtolower($expense->items->pluck('expense_item')->implode(' ').' '.$expense->items->map(fn ($item) => $item->creator?->name ?? $expense->staff?->name)->implode(' ')); @endphp
-                        <article class="mg-tr-day" wire:key="expense-{{ $expense->id }}" data-text="{{ $dayText }}" x-show="hit($el.dataset.text)" style="--i: {{ min($loop->index, 10) }}">
-                            <header>
-                                <time datetime="{{ $expense->expense_date->toDateString() }}"><b>{{ $expense->expense_date->day }}</b><span>{{ $expense->expense_date->copy()->locale('ar')->dayName }}</span></time>
-                                <p><bdi dir="ltr">{{ Treasury::money($expense->total_amount) }}</bdi> <small>ج</small></p>
-                                @if ($canEdit)
-                                    <a href="{{ Resource::getUrl('edit', ['record' => $expense]) }}"><x-heroicon-m-pencil-square /> تعديل</a>
-                                @endif
-                            </header>
-                            <ul>
-                                @foreach ($expense->items as $item)
-                                    @php $by = $item->creator?->name ?? $expense->staff?->name ?? '-'; @endphp
-                                    <li wire:key="item-{{ $item->id }}" data-text="{{ mb_strtolower($item->expense_item.' '.$by) }}" x-show="hit($el.dataset.text)">
-                                        <div>
-                                            <strong>{{ $item->expense_item }}</strong>
-                                            <span>{{ $by }} <time dir="ltr" title="{{ $item->created_at?->format('Y-m-d h:i A') }}">{{ $item->created_at?->format('h:i A') }}</time>
-                                                @unless (Resource::canCurrentUserControlItem($item))
-                                                    <em title="لا يمكن تعديله أو حذفه إلا بواسطة صاحبه أو الإدارة"><x-heroicon-m-lock-closed /> مقفول</em>
-                                                @endunless
-                                            </span>
-                                        </div>
-                                        <b><bdi dir="ltr">{{ Treasury::money($item->amount) }}</bdi> <small>ج</small></b>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </article>
-                    @empty
-                        <p class="mg-tr-empty">مفيش صرف في {{ Treasury::monthLabel($current) }}.</p>
-                    @endforelse
-                    <p class="mg-tr-empty" x-show="none($el.parentElement)" x-cloak>مفيش بند صرف بالاسم ده في الشهر. جرّب تاب «الدخل» أو شهر تاني.</p>
+                    @include('filament.treasury.expenses')
                 </div>
 
                 {{-- income: the month's letters --}}
