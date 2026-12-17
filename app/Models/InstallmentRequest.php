@@ -307,10 +307,10 @@ protected static function booted()
 
         // Owner 2026-12-17: «تيكت» - a reject because he has a rejected request before goes there,
         // whoever rejects it (staff, the Aman extension, the Aman sheet) and whenever the reason is written.
+        // Owner 2026-12-17: «لم يستدل عليه» (not found / non-resident) and «حالة ائتمانية مرفوضة» the same way.
         if ($model->status === 'rejected'
-            && ($model->isDirty('status') || $model->isDirty('checks_report') || $model->isDirty('aman_check_text'))
-            && static::isPriorRejectionReason(static::reasonText($model->checks_report).' '.$model->aman_check_text)) {
-            $model->status = 'ticket';
+            && ($model->isDirty('status') || $model->isDirty('checks_report') || $model->isDirty('aman_check_text'))) {
+            $model->status = static::rejectionStatus(static::reasonText($model->checks_report).' '.$model->aman_check_text);
         }
 
         // لو الحالة اتغيرت فقط
@@ -349,10 +349,40 @@ public static function isPriorRejectionReason(?string $reason): bool
     return (bool) preg_match('/طلب\s+مرفوض\s+(من\s+)?قبل(?!\s*(ال)?\s*(اي|ا)?\s*-?\s*سكور|\s*i\s*-?\s*score)|مرفوض\s+بناء\s+علي\s+الطلب\s+السابق/iu', $text);
 }
 
-/** checks_report is a list of reasons (or old plain text). */
+/** Owner 2026-12-17: every reject status - «رفض», «تيكت», «لم يستدل عليه», «حالة ائتمانية مرفوضة». */
+public const REJECTED_STATUSES = ['rejected', 'ticket', 'not_found', 'credit_rejected'];
+
+/** The reject status a reason belongs to: «تيكت», then «لم يستدل عليه», then «حالة ائتمانية مرفوضة», else «رفض». */
+public static function rejectionStatus(?string $reason): string
+{
+    return match (true) {
+        static::isPriorRejectionReason($reason) => 'ticket',
+        static::isNotFoundReason($reason) => 'not_found',
+        static::isCreditRejectedReason($reason) => 'credit_rejected',
+        default => 'rejected',
+    };
+}
+
+/** «لم يستدل على العميل» / «لم يستدل علية», «غير مقيم», Aman's «Non-resident». */
+public static function isNotFoundReason(?string $reason): bool
+{
+    $text = preg_replace(['/[أإآ]/u', '/ة/u', '/ى/u'], ['ا', 'ه', 'ي'], (string) $reason);
+
+    return (bool) preg_match('/لم\s+يستدل|غير\s+مقيم|non\s*-?\s*resident/iu', $text);
+}
+
+/** «حالة ائتمانية مرفوضة» with Aman's spellings (حاله اتمانيه، حاة ائتماننيه...), «دراسة ائتمانية مرفوضة». */
+public static function isCreditRejectedReason(?string $reason): bool
+{
+    $text = preg_replace(['/[أإآ]/u', '/ة/u', '/ى/u'], ['ا', 'ه', 'ي'], (string) $reason);
+
+    return (bool) preg_match('/(حا(ل)?ه|دراسه)\s+\S*تمان\S*\s+مرفوض/u', $text);
+}
+
+/** checks_report is a list of reasons (or old plain text, or a JSON string of it). */
 public static function reasonText(mixed $checksReport): string
 {
-    if (is_string($checksReport) && is_array($decoded = json_decode($checksReport, true))) {
+    if (is_string($checksReport) && ! is_null($decoded = json_decode($checksReport, true)) && (is_array($decoded) || is_string($decoded))) {
         $checksReport = $decoded;
     }
 
@@ -396,6 +426,9 @@ public const PARKING_ACCOUNTS = [
     'paused_aman' => ['hold-aman@motogate.com', 48],
     // Owner 2026-12-11: «الطلبات المرفوضه تتسحب لطلب مرفوض بعد ٤٨ ساعه مش ف لحظتها»
     'rejected' => ['reject@motogate.com', 48],
+    // Owner 2026-12-17: «لم يستدل عليه» and «حالة ائتمانية مرفوضة» are rejects - same account, same 48 h
+    'not_found' => ['reject@motogate.com', 48],
+    'credit_rejected' => ['reject@motogate.com', 48],
     'approved' => ['accept@motogate.com', 48],
 ];
 

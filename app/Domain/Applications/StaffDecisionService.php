@@ -222,8 +222,8 @@ class StaffDecisionService
         $name = $name !== '' ? $name : 'يا فندم';
         $to = $name === 'يا فندم' ? $name : "يا {$name}";
         $action = (string) $request->customer_action;
-        // Owner 2026-12-17: «تيكت» is our follow-up on a reject; he hears the reject
-        $status = $status === 'ticket' ? 'rejected' : $status;
+        // Owner 2026-12-17: «تيكت» / «لم يستدل عليه» / «حالة ائتمانية مرفوضة» are our names for a reject; he hears the reject
+        $status = in_array($status, \App\Models\InstallmentRequest::REJECTED_STATUSES, true) ? 'rejected' : $status;
         $documentType = $action !== '' ? DocumentType::where('key', $action)->first() : null;
 
         $machine = trim((string) $request->machine?->name) ?: null;

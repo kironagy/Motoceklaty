@@ -33,6 +33,8 @@ class RequestsByTypeOverview extends Widget
         'paused' => ['label' => 'متوقفة', 'statuses' => ['paused', 'paused_aman'], 'filter' => 'paused', 'color' => '#94a3b8', 'icon' => 'heroicon-o-pause-circle'],
         'rejected' => ['label' => 'مرفوضة', 'statuses' => ['rejected'], 'filter' => 'rejected', 'color' => '#f43f5e', 'icon' => 'heroicon-o-x-circle'],
         'ticket' => ['label' => 'تيكت', 'statuses' => ['ticket'], 'filter' => 'ticket', 'color' => '#f97316', 'icon' => 'heroicon-o-ticket'],
+        'not_found' => ['label' => 'لم يستدل عليه', 'statuses' => ['not_found'], 'filter' => 'not_found', 'color' => '#a16207', 'icon' => 'heroicon-o-map-pin'],
+        'credit_rejected' => ['label' => 'ائتمانية مرفوضة', 'statuses' => ['credit_rejected'], 'filter' => 'credit_rejected', 'color' => '#be123c', 'icon' => 'heroicon-o-credit-card'],
         'canceled' => ['label' => 'ملغية', 'statuses' => ['canceled'], 'filter' => 'canceled', 'color' => '#a855f7', 'icon' => 'heroicon-o-no-symbol'],
     ];
 

@@ -57,6 +57,8 @@
         'approved'    => 'موافقة',
         'rejected'    => 'رفض',
         'ticket'      => 'تيكت',
+        'not_found'   => 'لم يستدل عليه',
+        'credit_rejected' => 'حالة ائتمانية مرفوضة',
         'paused'      => 'متوقف',
         'paused_aman' => 'متوقف امان',
         'edited'      => 'تم التعديل',

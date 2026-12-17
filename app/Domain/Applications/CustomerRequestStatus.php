@@ -32,6 +32,8 @@ class CustomerRequestStatus
         'rejected' => ['اترفض', null],
         // Owner 2026-12-17: «تيكت» = rejected, he has a rejected request before
         'ticket' => ['اترفض', null],
+        'not_found' => ['اترفض', null],
+        'credit_rejected' => ['اترفض', null],
         'delivered' => ['استلم المكنة', null],
         'canceled' => ['اتلغى', null],
         'delivered_elsewhere' => ['اتقفل', null],
@@ -69,7 +71,7 @@ class CustomerRequestStatus
             'months' => $request->months,
         ] + $this->monthly($request);
 
-        if ($status === 'rejected' || $status === 'ticket') {
+        if (in_array($status, InstallmentRequest::REJECTED_STATUSES, true)) {
             $row['refusal'] = StaffDecisionService::isCreditRejection($reason) ? 'credit_record_final' : 'finance_company';
             $row['refusal_reason'] = StaffDecisionService::isCreditRejection($reason) ? null : $reason;
         }

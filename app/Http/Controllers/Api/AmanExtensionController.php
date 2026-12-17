@@ -315,7 +315,7 @@ class AmanExtensionController extends Controller
 
     /** Statuses the follow-up may set; "pending" = still under inquiry, nothing changes. */
     // Owner 2026-11-28: every status can be picked (Aman's «Active» is «استلم المكنة»)
-    public const INQUIRY_STATUSES = ['pending', 'approved', 'rejected', 'ticket', 'paused_aman', 'work_check', 'canceled',
+    public const INQUIRY_STATUSES = ['pending', 'approved', 'rejected', 'ticket', 'not_found', 'credit_rejected', 'paused_aman', 'work_check', 'canceled',
         'delivered', 'transferred', 'edited', 'new', 'new_request'];
 
     // Owner 2026-12-02: a stop read on Aman is «متوقف امان» again (2026-11-21 it was «متوقف»): recipes

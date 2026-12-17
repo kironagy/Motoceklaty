@@ -697,6 +697,8 @@ button[role="switch"][aria-checked="true"] {
 .requests-status-card-paused      { --status-color: #64748b; --status-gradient: linear-gradient(90deg, #64748b, #cbd5e1); }
 .requests-status-card-rejected    { --status-color: #dc2626; --status-gradient: linear-gradient(90deg, #dc2626, #fb7185); }
 .requests-status-card-ticket      { --status-color: #ea580c; --status-gradient: linear-gradient(90deg, #ea580c, #fbbf24); }
+.requests-status-card-not-found   { --status-color: #a16207; --status-gradient: linear-gradient(90deg, #a16207, #facc15); }
+.requests-status-card-credit-rejected { --status-color: #be123c; --status-gradient: linear-gradient(90deg, #be123c, #f472b6); }
 .requests-status-card-transferred { --status-color: #6366f1; --status-gradient: linear-gradient(90deg, #6366f1, #a78bfa); }
 .requests-status-card-canceled    { --status-color: #e11d48; --status-gradient: linear-gradient(90deg, #be123c, #f43f5e); }
 
@@ -708,6 +710,8 @@ button[role="switch"][aria-checked="true"] {
 .dark .requests-status-card-total       { --status-color: #94a3b8; }
 .dark .requests-status-card-rejected    { --status-color: #f87171; }
 .dark .requests-status-card-ticket      { --status-color: #fb923c; }
+.dark .requests-status-card-not-found   { --status-color: #facc15; }
+.dark .requests-status-card-credit-rejected { --status-color: #fb7185; }
 .dark .requests-status-card-transferred { --status-color: #a5b4fc; }
 .dark .requests-status-card-canceled    { --status-color: #fb7185; }
 
