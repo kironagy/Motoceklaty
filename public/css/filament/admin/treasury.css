@@ -276,7 +276,7 @@
 
 /* ---------- expenses: a day, then its items ---------- */
 .mg-tr-day { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 8px 28px; padding: 20px 0; border-top: 1px solid var(--mg-border); animation: mg-tr-up .5s var(--mg-ease) calc(var(--i) * 40ms) backwards; }
-.mg-tr-day:first-child, .mg-tr-sale:first-child { border-top: 0; }
+.mg-tr-day:first-child { border-top: 0; }
 .mg-tr-day > header { display: grid; align-content: start; justify-items: start; gap: 2px; }
 .mg-tr-day > header time { display: flex; align-items: baseline; gap: 8px; }
 .mg-tr-day > header time b { font-size: 28px; font-weight: 800; line-height: 1.3; }
@@ -294,20 +294,104 @@
 .mg-tr-day li em svg { width: 13px; height: 13px; }
 .mg-tr-day li > b { font-size: 17px; font-weight: 800; white-space: nowrap; }
 .mg-tr small { font-weight: 600; }
-.mg-tr-day li > b small, .mg-tr-sale small { font-size: 12px; color: var(--mg-muted); }
+.mg-tr-day li > b small { font-size: 12px; color: var(--mg-muted); }
 
-/* ---------- income: a sale per row ---------- */
-.mg-tr-sale { display: grid; grid-template-columns: minmax(0, 1.6fr) 96px minmax(0, 1.5fr) minmax(90px, .8fr) auto; align-items: center; gap: 6px 20px; padding: 14px 0; border-top: 1px solid var(--mg-border); animation: mg-tr-up .5s var(--mg-ease) calc(var(--i) * 40ms) backwards; }
-.mg-tr-sale strong { display: block; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
-.mg-tr-sale span, .mg-tr-sale time { font-size: 12.5px; color: var(--mg-muted); }
-.mg-tr-sale .how { display: grid; justify-items: start; gap: 2px; }
-.mg-tr-sale em { padding: 1px 12px; border-radius: 999px; font-size: 12.5px; font-style: normal; font-weight: 700; }
-.mg-tr-sale .cash { color: var(--mg-brand-strong); background: var(--mg-brand-soft); }
-.mg-tr-sale .installment { color: var(--due); background: color-mix(in srgb, var(--due) 13%, transparent); }
-.mg-tr-sale .got b { display: block; font-size: 18px; font-weight: 800; }
-.mg-tr-sale .due b { font-size: 15px; font-weight: 800; color: var(--due); }
-.mg-tr-sale form button { min-height: 40px; padding: 6px 14px; border-radius: 11px; font-size: 13px; font-weight: 700; color: var(--out); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--out) 40%, transparent); transition: background .2s, color .2s; }
-.mg-tr-sale form button:hover { color: #fff; background: #be123c; }
+/* ---------- income: every sale is a receipt ticket ---------- */
+.mg-tr { --cash: #0d9488; --inst: #b45309; }
+.dark .mg-tr { --cash: #14a394; --inst: #d97706; }
+
+.mg-tr-split { display: grid; gap: 12px; margin: 14px 0 20px; }
+.mg-tr-split-bar { display: flex; gap: 2px; height: 8px; }
+.mg-tr-split-bar i { flex: 0 1 0; min-width: 4px; border-radius: 999px; transform-origin: right; animation: mg-tr-grow-x .9s var(--mg-ease) backwards; }
+.mg-tr-split-bar .cash { background: var(--cash); }
+.mg-tr-split-bar .installment { background: var(--inst); }
+
+.mg-tr-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mg-tr-kinds button { display: grid; justify-items: start; gap: 2px; padding: 10px 16px; border-radius: 16px; text-align: start; background: var(--mg-surface-2); box-shadow: inset 0 0 0 1px var(--mg-border); transition: background .2s, box-shadow .2s, transform .25s var(--mg-ease); }
+.mg-tr-kinds button:not(:disabled):hover { transform: translateY(-2px); background: var(--mg-surface-hover); }
+.mg-tr-kinds button:disabled { opacity: .45; }
+.mg-tr-kinds button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--k, var(--mg-text-2)); }
+.mg-tr-kinds span { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--mg-muted); }
+.mg-tr-kinds span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--k); }
+.mg-tr-kinds .all span::before { display: none; }
+.mg-tr-kinds b { font-size: 19px; font-weight: 800; line-height: 1.5; color: var(--mg-text); }
+.mg-tr-kinds .cash { --k: var(--cash); }
+.mg-tr-kinds .installment { --k: var(--inst); }
+.mg-tr-kinds .due { --k: var(--out); }
+
+.mg-tr-tickets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 18px; }
+
+.mg-tr-ticket {
+    --t: var(--cash);
+    --paper: color-mix(in srgb, var(--t) 13%, var(--mg-surface));
+    --notch: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 104px;
+    filter: drop-shadow(0 12px 14px rgba(2, 6, 23, .14));
+    transition: transform .35s var(--mg-ease);
+    animation: mg-tr-print .55s var(--mg-ease) calc(var(--i) * 45ms) backwards;
+}
+
+.dark .mg-tr-ticket { --paper: color-mix(in srgb, var(--t) 24%, var(--mg-surface)); }
+.mg-tr-ticket.installment { --t: var(--inst); }
+.mg-tr-ticket.is-zero { --paper: var(--mg-surface-hover); }
+
+/* two pieces of paper: where they meet, each has a round bite at the top and the bottom */
+.mg-tr-ticket .face, .mg-tr-ticket .stub { background: var(--paper); transition: transform .4s var(--mg-ease); }
+.mg-tr-ticket .face {
+    --bite: left;
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    padding: 18px 20px 16px;
+    border-radius: 18px;
+}
+.mg-tr-ticket .stub {
+    --bite: right;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 8px 10px;
+    border-radius: 18px;
+    transform-origin: bottom right;
+}
+.mg-tr-ticket .face, .mg-tr-ticket .stub {
+    -webkit-mask: radial-gradient(circle var(--notch) at var(--bite) top, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--notch) at var(--bite) bottom, #0000 97%, #000) bottom / 100% 51% no-repeat;
+    mask: radial-gradient(circle var(--notch) at var(--bite) top, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--notch) at var(--bite) bottom, #0000 97%, #000) bottom / 100% 51% no-repeat;
+}
+.mg-tr-ticket .stub::before { content: ""; position: absolute; inset-block: 16px; right: 0; border-right: 2px dashed color-mix(in srgb, var(--t) 80%, var(--mg-text)); }
+
+.mg-tr-ticket header { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 13px; color: var(--mg-text-2); }
+.mg-tr-ticket header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-tr-ticket em { flex: none; padding: 1px 11px; border-radius: 999px; font-size: 12px; font-style: normal; font-weight: 700; color: #fff; background: #0f766e; }
+.mg-tr-ticket.installment em { background: #92400e; }
+.mg-tr-ticket h4 { margin-top: 6px; font-size: 15px; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; color: var(--mg-text); }
+.mg-tr-ticket .amount { font-size: 32px; font-weight: 800; line-height: 1.35; letter-spacing: -.02em; color: var(--mg-text); }
+.mg-tr-ticket .amount small { font-size: 14px; letter-spacing: 0; color: var(--mg-text-2); }
+.mg-tr-ticket .amount.none { font-size: 15px; font-weight: 600; line-height: 2.6; letter-spacing: 0; color: var(--mg-muted); }
+.mg-tr-ticket .fees { font-size: 12.5px; color: var(--mg-text-2); }
+.mg-tr-ticket .left { display: flex; align-items: center; gap: 10px; font-size: 13px; white-space: nowrap; color: var(--mg-text-2); }
+.mg-tr-ticket .left b { font-weight: 800; color: var(--mg-text); }
+.mg-tr-ticket .meter { flex: 1; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--t) 28%, transparent); }
+.mg-tr-ticket .meter i { display: block; height: 100%; border-radius: 999px; background: var(--t); }
+
+.mg-tr-ticket time { display: grid; justify-items: center; font-size: 12.5px; line-height: 1.4; color: var(--mg-text-2); }
+.mg-tr-ticket time b { font-size: 30px; font-weight: 800; line-height: 1.15; color: var(--mg-text); }
+.mg-tr-ticket .stamp { padding: 0 10px; border: 2px solid currentColor; border-radius: 7px; font-size: 14px; font-weight: 800; line-height: 1.7; color: var(--mg-text-2); opacity: .75; transform: rotate(-11deg); }
+.mg-tr-ticket form { margin-top: auto; }
+.mg-tr-ticket form button { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: var(--mg-text-2); transition: background .2s, color .2s; }
+.mg-tr-ticket form button:is(:hover, :focus-visible) { color: #fff; background: #be123c; }
+.mg-tr-ticket form svg { width: 15px; height: 15px; }
+
+/* the stub tears away under the mouse */
+@media (hover: hover) {
+    .mg-tr-ticket:hover { transform: translateY(-4px); }
+    .mg-tr-ticket:hover .stub { transform: translateX(-6px) rotate(-2.5deg); }
+}
+
+@keyframes mg-tr-print { from { opacity: 0; transform: translateY(-26px); } }
 
 .fi-resource-treasury-expenses .fi-header { direction: rtl; }
 
@@ -339,13 +423,6 @@
 @keyframes mg-tr-grow-y { from { transform: scaleY(0); } }
 
 /* ---------- smaller screens ---------- */
-@media (max-width: 900px) {
-    .mg-tr-sale { grid-template-columns: minmax(0, 1fr) auto; }
-    .mg-tr-sale .how { justify-items: end; }
-    .mg-tr-sale .due { text-align: end; }
-    .mg-tr-sale form { grid-column: 1 / -1; justify-self: end; }
-}
-
 @media (max-width: 640px) {
     .mg-tr-hero { grid-template-columns: 1fr; gap: 18px; padding: 26px 20px; }
     .mg-tr-dial { order: 0; justify-self: center; width: 156px; }
@@ -363,6 +440,8 @@
     .mg-tr-day > header a { min-height: 44px; }
     .mg-tr-day li { padding: 10px 0; }
     .mg-tr-col small.show { font-size: 11px; }
+    .mg-tr-kinds { grid-template-columns: 1fr 1fr; }
+    .mg-tr-ticket { grid-template-columns: minmax(0, 1fr) 92px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

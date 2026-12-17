@@ -8,7 +8,7 @@
     $itemsCount = $expenses->sum(fn ($expense) => $expense->items->count());
 @endphp
 <x-filament-panels::page class="fi-resource-treasury-expenses">
-    <div class="mg-tr" dir="rtl" x-data="{ tab: 'out', q: '', hit(text) { return this.q.trim() === '' || text.includes(this.q.trim().toLowerCase()) }, none(panel) { return this.q.trim() !== '' && ! [...panel.querySelectorAll('article')].some(el => this.hit(el.dataset.text)) } }">
+    <div class="mg-tr" dir="rtl" x-data="{ tab: 'out', q: '', kind: 'all', sale(el) { return this.hit(el.dataset.text) && (this.kind === 'all' || (this.kind === 'due' ? el.dataset.due === '1' : el.dataset.kind === this.kind)) }, noSale(panel) { return ! [...panel.querySelectorAll('article')].some(el => this.sale(el)) }, hit(text) { return this.q.trim() === '' || text.includes(this.q.trim().toLowerCase()) }, none(panel) { return this.q.trim() !== '' && ! [...panel.querySelectorAll('article')].some(el => this.hit(el.dataset.text)) } }">
         @include('filament.treasury.months')
 
         <div class="mg-tr-body" wire:loading.class="is-loading" wire:target="$set, month">
@@ -99,48 +99,7 @@
 
                 {{-- income: the month's letters --}}
                 <div id="mg-tr-in" role="tabpanel" aria-labelledby="mg-tr-tab-in" x-show="tab === 'in'" x-cloak>
-                    @forelse ($letters as $letter)
-                        @php
-                            $cash = (float) $letter->cash > 0;
-                            $fees = (float) $letter->admin_fees;
-                            $machine = $letter->inventory?->product?->name ?? '-';
-                        @endphp
-                        <article class="mg-tr-sale" wire:key="letter-{{ $letter->id }}" data-text="{{ mb_strtolower($letter->customer_name.' '.$machine) }}" x-show="hit($el.dataset.text)" style="--i: {{ min($loop->index, 10) }}">
-                            <div class="who">
-                                <strong>{{ $letter->customer_name ?: '-' }}</strong>
-                                <span>{{ $machine }}</span>
-                            </div>
-                            <div class="how">
-                                <em class="{{ $cash ? 'cash' : 'installment' }}">{{ $cash ? 'كاش' : 'قسط' }}</em>
-                                <time datetime="{{ $letter->created_at?->toDateString() }}">{{ $letter->created_at?->day }} {{ $letter->created_at?->copy()->locale('ar')->monthName }}</time>
-                            </div>
-                            <div class="got">
-                                <b><bdi dir="ltr">{{ Treasury::money(Treasury::letterIncome($letter)) }}</bdi> <small>ج دخل الخزنة</small></b>
-                                <span>
-                                    مدفوع <bdi dir="ltr">{{ Treasury::money($letter->paid) }}</bdi>
-                                    @if ($fees > 0)
-                                        {{ $cash ? '+ إدارية' : '· إدارية' }} <bdi dir="ltr">{{ Treasury::money($fees) }}</bdi>{{ $cash ? '' : ' (مش محسوبة)' }}
-                                    @endif
-                                </span>
-                            </div>
-                            <div class="due">
-                                @if ((float) $letter->remaining > 0)
-                                    <b><bdi dir="ltr">{{ Treasury::money($letter->remaining) }}</bdi> <small>ج باقي</small></b>
-                                @else
-                                    <span>خالص</span>
-                                @endif
-                            </div>
-                            @if ($canReturn)
-                                <form method="POST" action="{{ route('letters.return', $letter) }}" onsubmit="return confirm('هل أنت متأكد من عمل مرتجع؟ الجواب هيتمسح والمكنة هترجع المخزن.')">
-                                    @csrf
-                                    <button type="submit">مرتجع</button>
-                                </form>
-                            @endif
-                        </article>
-                    @empty
-                        <p class="mg-tr-empty">مفيش دخل في {{ Treasury::monthLabel($current) }}.</p>
-                    @endforelse
-                    <p class="mg-tr-empty" x-show="none($el.parentElement)" x-cloak>مفيش بيعة بالاسم ده في الشهر. جرّب تاب «الصرف» أو شهر تاني.</p>
+                    @include('filament.treasury.income')
                 </div>
             </section>
         </div>
