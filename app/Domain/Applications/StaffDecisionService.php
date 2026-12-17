@@ -222,6 +222,8 @@ class StaffDecisionService
         $name = $name !== '' ? $name : 'يا فندم';
         $to = $name === 'يا فندم' ? $name : "يا {$name}";
         $action = (string) $request->customer_action;
+        // Owner 2026-12-17: «تيكت» is our follow-up on a reject; he hears the reject
+        $status = $status === 'ticket' ? 'rejected' : $status;
         $documentType = $action !== '' ? DocumentType::where('key', $action)->first() : null;
 
         $machine = trim((string) $request->machine?->name) ?: null;

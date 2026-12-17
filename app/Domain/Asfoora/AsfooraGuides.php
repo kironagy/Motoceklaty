@@ -193,7 +193,7 @@ class AsfooraGuides
         return <<<TXT
         ## معاني البيانات (لـ run_sql؛ أعمدة أي جدول بـ table_columns)
         - installment_requests = الطلبات. id رقم الطلب، applicant_name/applicant_phone/applicant_phone_2 العميل، staff_id الموظف صاحب الطلب، machine_id المكنة (machines.name، machines.brand_id → brands.name)، installment_type نظام التقسيط، months المدة، deposit المقدم، machine_installment_price سعر التقسيط.
-        - status: {$statuses}. «المتوقفة» = paused و paused_aman. «تحت الاستعلام» = pending و work_check.
+        - status: {$statuses}. «المتوقفة» = paused و paused_aman. «تحت الاستعلام» = pending و work_check. «المرفوضة» كلها = rejected و ticket (تيكت = مرفوض لأن العميل عنده طلب مرفوض من قبل).
         - checks_report = سبب الحالة، JSON فيه {"aman": ...} (رد أمان) و {"staff": ...} (ملاحظة المعرض). notes ملاحظات. العربي فيه متخزن \\uXXXX، فـ LIKE '%كلمة%' عليه مش بيلاقي حاجة: دوّري بـ JSON_UNQUOTE(JSON_EXTRACT(checks_report,'$.aman')) أو استخدمي reason في requests_with_history.
         - created_at = وقت رفع الطلب، status_updated_at = آخر تغيير حالة (status_updated_by الموظف). deleted_at مش فاضي = محذوف: استبعده دايماً. request_type: bot = من البوت، normal = موظف، fake = تجريبي (مستبعد دايماً).
         - activity_log = سجل التعديلات: subject_type 'App\\\\Models\\\\InstallmentRequest' و subject_id رقم الطلب، causer_id الموظف.

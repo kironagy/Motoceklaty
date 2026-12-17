@@ -305,6 +305,14 @@ protected static function booted()
             $model->bot_hold_at = null;
         }
 
+        // Owner 2026-12-17: «تيكت» - a reject because he has a rejected request before goes there,
+        // whoever rejects it (staff, the Aman extension, the Aman sheet) and whenever the reason is written.
+        if ($model->status === 'rejected'
+            && ($model->isDirty('status') || $model->isDirty('checks_report') || $model->isDirty('aman_check_text'))
+            && static::isPriorRejectionReason(static::reasonText($model->checks_report).' '.$model->aman_check_text)) {
+            $model->status = 'ticket';
+        }
+
         // لو الحالة اتغيرت فقط
         if ($model->isDirty('status')) {
             $model->status_updated_at = now();
@@ -327,6 +335,30 @@ protected static function booted()
             }
         }
     });
+}
+
+/**
+ * Owner 2026-12-17: «العميل لديه طلب مرفوض من قبل» → «تيكت». Aman writes «لدية طلب مرفوض من قبل», the
+ * extension «عنده طلب مرفوض قبل كده», Aman's inquiry «مرفوض بناء على الطلب السابق». Not «الطلب مرفوض
+ * من قبل ايسكور»: there «من قبل» is «by» (live request 6203).
+ */
+public static function isPriorRejectionReason(?string $reason): bool
+{
+    $text = preg_replace(['/[أإآ]/u', '/ة/u', '/ى/u'], ['ا', 'ه', 'ي'], (string) $reason);
+
+    return (bool) preg_match('/طلب\s+مرفوض\s+(من\s+)?قبل(?!\s*(ال)?\s*(اي|ا)?\s*-?\s*سكور|\s*i\s*-?\s*score)|مرفوض\s+بناء\s+علي\s+الطلب\s+السابق/iu', $text);
+}
+
+/** checks_report is a list of reasons (or old plain text). */
+public static function reasonText(mixed $checksReport): string
+{
+    if (is_string($checksReport) && is_array($decoded = json_decode($checksReport, true))) {
+        $checksReport = $decoded;
+    }
+
+    return is_array($checksReport)
+        ? implode("\n", array_filter(array_map(fn ($v) => is_scalar($v) ? (string) $v : '', $checksReport)))
+        : (string) $checksReport;
 }
 
 public const AMAAN_GIZA = 'امان - الجيزة';

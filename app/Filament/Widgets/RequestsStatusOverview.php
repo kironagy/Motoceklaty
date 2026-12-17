@@ -68,6 +68,7 @@ class RequestsStatusOverview extends BaseWidget
         $workCheck = $counts['work_check'] ?? 0;
         $approved = $counts['approved'] ?? 0;
         $rejected = $counts['rejected'] ?? 0;
+        $ticket = $counts['ticket'] ?? 0;
         $paused = $counts['paused'] ?? 0;
         $pausedAman = $counts['paused_aman'] ?? 0;
         $edited = $counts['edited'] ?? 0;
@@ -86,6 +87,8 @@ class RequestsStatusOverview extends BaseWidget
             $this->card('استعلام عمل', $workCheck, 'طلبات استعلام العمل', 'heroicon-o-briefcase', 'work-check', null, ['work_check']),
             $this->card('موافقة', $approved, 'طلبات تمت الموافقة عليها', 'heroicon-o-check-circle', 'approved', null, ['approved']),
             $this->card('رفض', $rejected, 'طلبات تم رفضها', 'heroicon-o-x-circle', 'rejected', null, ['rejected']),
+            // Owner 2026-12-17
+            $this->card('تيكت', $ticket, 'مرفوض: العميل عنده طلب مرفوض من قبل', 'heroicon-o-ticket', 'ticket', null, ['ticket']),
 
             $this->card('متوقف', $paused, 'طلبات موقوفة مؤقتًا', 'heroicon-o-pause-circle', 'paused', null, ['paused']),
             $this->card('متوقف امان', $pausedAman, 'طلبات متوقفة عند أمان', 'heroicon-o-pause-circle', 'paused-aman', null, ['paused_aman']),

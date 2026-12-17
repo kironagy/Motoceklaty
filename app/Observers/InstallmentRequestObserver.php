@@ -18,10 +18,11 @@ class InstallmentRequestObserver
     // Owner 2026-11-27: «متوقف امان» tells him too (what Aman wants).
     // Owner 2026-12-11: «الطلبات المتوقفه متروحش للعميل ميعرفهوش ان طلبه متوقف» - متوقف / متوقف امان
     // send nothing and ask him for nothing.
-    public const NOTIFIABLE_STATUSES = ['pending', 'work_check', 'approved', 'rejected', 'delivered', 'canceled'];
+    // Owner 2026-12-17: «تيكت» is a reject to him (his message is the reject one).
+    public const NOTIFIABLE_STATUSES = ['pending', 'work_check', 'approved', 'rejected', 'ticket', 'delivered', 'canceled'];
 
     // Owner 2026-12-11: the statuses whose message staff switch on or off when they set them.
-    public const QUIET_STATUSES = ['rejected', 'canceled'];
+    public const QUIET_STATUSES = ['rejected', 'ticket', 'canceled'];
 
     public function updated(InstallmentRequest $model): void
     {

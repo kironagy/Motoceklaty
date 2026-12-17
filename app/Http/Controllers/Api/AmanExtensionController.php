@@ -285,7 +285,8 @@ class AmanExtensionController extends Controller
             if ($data['status'] === 'rejected_before') {
                 // Aman's own words when it gave them ("عفواً هذا العميل لدية طلب كارت ...").
                 $req->checks_report = array_merge((array) $req->checks_report, ['aman' => filled($data['message'] ?? null) ? $data['message'] : 'العميل عنده طلب مرفوض قبل كده عند أمان']);
-                $req->status = 'rejected';
+                // Owner 2026-12-17: refused before at Aman is «تيكت», whatever words Aman used
+                $req->status = 'ticket';
                 $req->save();
             } elseif (in_array($data['status'], ['held', 'canceled'], true)) {
                 // Owner 2026-11-16: "خليه متوقف" pauses the request with the employee's reason;
@@ -314,7 +315,7 @@ class AmanExtensionController extends Controller
 
     /** Statuses the follow-up may set; "pending" = still under inquiry, nothing changes. */
     // Owner 2026-11-28: every status can be picked (Aman's «Active» is «استلم المكنة»)
-    public const INQUIRY_STATUSES = ['pending', 'approved', 'rejected', 'paused_aman', 'work_check', 'canceled',
+    public const INQUIRY_STATUSES = ['pending', 'approved', 'rejected', 'ticket', 'paused_aman', 'work_check', 'canceled',
         'delivered', 'transferred', 'edited', 'new', 'new_request'];
 
     // Owner 2026-12-02: a stop read on Aman is «متوقف امان» again (2026-11-21 it was «متوقف»): recipes

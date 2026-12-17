@@ -56,6 +56,7 @@
         'work_check'  => 'استعلام عمل',
         'approved'    => 'موافقة',
         'rejected'    => 'رفض',
+        'ticket'      => 'تيكت',
         'paused'      => 'متوقف',
         'paused_aman' => 'متوقف امان',
         'edited'      => 'تم التعديل',
