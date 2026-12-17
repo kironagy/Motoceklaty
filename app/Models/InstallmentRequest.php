@@ -369,12 +369,16 @@ public static function rejectionStatus(?string $reason): string
     };
 }
 
-/** «ايسكور», «اي سكور», «آيسكور», «اي اسكور», «I-Score», «IScoreAutomationModel», «CheckIscore». */
+/**
+ * «ايسكور», «اي سكور», «آيسكور», «اي اسكور», «I-Score», «IScoreAutomationModel», «CheckIscore».
+ * Owner 2026-12-17: «حول الغير منتظم ده اي سكور» - irregular payment too: «غير منتظم في السداد», Aman's
+ * «Non -regular Payment», «Delay Dues», «Written_Off», «متعثر». Not an irregular job or income.
+ */
 public static function isIScoreReason(?string $reason): bool
 {
     $text = preg_replace(['/[أإآ]/u', '/ة/u', '/ى/u'], ['ا', 'ه', 'ي'], (string) $reason);
 
-    return (bool) preg_match('/سكور|i\s*-?\s*score/iu', $text);
+    return (bool) preg_match('/سكور|i\s*-?\s*score|non\s*-?\s*regular|(?<!دخل |دخله |شغل |شغله |عمل |عمله )غير\s+منتظم|delay\s+dues|written\s*_?\s*off|متعثر/iu', $text);
 }
 
 /** «جنائي», «رفض جنائي», «Criminal». */

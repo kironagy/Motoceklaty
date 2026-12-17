@@ -85,11 +85,44 @@ class NotFoundAndCreditRejectedStatusTest extends TestCase
             'Rejected I-Score حالة ائتمانية مرفوضة بناء على استعلام البنك المركزي', 'الطلب مرفوض من قبل ايسكور'] as $yes) {
             $this->assertSame('iscore_rejected', InstallmentRequest::rejectionStatus($yes), $yes);
         }
+        // Owner 2026-12-17: irregular payment is «مرفوض اي سكور» too
+        foreach (['غير منتظم في السداد', 'غير منتظمه بالسداد مش هينفع نقدمه', 'Non -regular Payment عميل غير منتظم', 'Non-regular Payment تاخير حاد في السداد', 'Written_Off', 'متعثر',
+            'Auto Reject-After Submitting App (Delay Dues For Active App)'] as $yes) {
+            $this->assertSame('iscore_rejected', InstallmentRequest::rejectionStatus($yes), $yes);
+        }
+        foreach (['دخل غير منتظم', 'العمل غير منتظم', 'انتظام ٦شهور سداد'] as $no) {
+            $this->assertSame('rejected', InstallmentRequest::rejectionStatus($no), $no);
+        }
         foreach (['جنائي', 'رفض جنائي', 'Criminal record'] as $yes) {
             $this->assertSame('criminal_rejected', InstallmentRequest::rejectionStatus($yes), $yes);
         }
         $this->assertSame('credit_rejected', InstallmentRequest::rejectionStatus('Credit Confirmation Call حالة ائتمانية مرفوضة'));
         $this->assertSame('rejected', InstallmentRequest::rejectionStatus('مفيش دخل'));
+    }
+
+    public function test_the_old_irregular_payment_rejects_move_to_iscore_quietly_and_back(): void
+    {
+        Queue::fake();
+        $request = $this->request();
+        $set = fn (string $status, string $reason) => \Illuminate\Support\Facades\DB::table('installment_requests')->where('id', $request->id)
+            ->update(['status' => $status, 'checks_report' => json_encode([$reason]), 'status_updated_at' => '2026-01-01 10:00:00']);
+        $migration = require database_path('migrations/2026_12_17_230000_move_irregular_payment_rejects_to_iscore.php');
+
+        $set('rejected', 'Non -regular Payment غير منتظم في السداد');
+        $migration->up();
+        $this->assertSame('iscore_rejected', $request->fresh()->status);
+        $this->assertSame('2026-01-01 10:00:00', (string) $request->fresh()->status_updated_at);
+        $migration->down();
+        $this->assertSame('rejected', $request->fresh()->status);
+
+        $set('rejected', 'وظيفه مرفوضه');
+        $migration->up();
+        $this->assertSame('rejected', $request->fresh()->status);
+
+        $set('iscore_rejected', 'مرفوض ايسكور'); // a real I-Score one stays on rollback
+        $migration->down();
+        $this->assertSame('iscore_rejected', $request->fresh()->status);
+        Queue::assertNotPushed(SendWhatsappStatusNotification::class);
     }
 
     public function test_the_reason_words(): void
