@@ -350,17 +350,39 @@ public static function isPriorRejectionReason(?string $reason): bool
 }
 
 /** Owner 2026-12-17: every reject status - «رفض», «تيكت», «لم يستدل عليه», «حالة ائتمانية مرفوضة». */
-public const REJECTED_STATUSES = ['rejected', 'ticket', 'not_found', 'credit_rejected'];
+// Owner 2026-12-17 (later): «مرفوض اي سكور» and «مرفوض جنائي» too.
+public const REJECTED_STATUSES = ['rejected', 'ticket', 'not_found', 'credit_rejected', 'iscore_rejected', 'criminal_rejected'];
 
-/** The reject status a reason belongs to: «تيكت», then «لم يستدل عليه», then «حالة ائتمانية مرفوضة», else «رفض». */
+/**
+ * The reject status a reason belongs to, first match wins: «تيكت», «مرفوض جنائي», «لم يستدل عليه»,
+ * «مرفوض اي سكور» (Aman's «Rejected I-Score حالة ائتمانية مرفوضة» is I-Score), «حالة ائتمانية مرفوضة», else «رفض».
+ */
 public static function rejectionStatus(?string $reason): string
 {
     return match (true) {
         static::isPriorRejectionReason($reason) => 'ticket',
+        static::isCriminalReason($reason) => 'criminal_rejected',
         static::isNotFoundReason($reason) => 'not_found',
+        static::isIScoreReason($reason) => 'iscore_rejected',
         static::isCreditRejectedReason($reason) => 'credit_rejected',
         default => 'rejected',
     };
+}
+
+/** «ايسكور», «اي سكور», «آيسكور», «اي اسكور», «I-Score», «IScoreAutomationModel», «CheckIscore». */
+public static function isIScoreReason(?string $reason): bool
+{
+    $text = preg_replace(['/[أإآ]/u', '/ة/u', '/ى/u'], ['ا', 'ه', 'ي'], (string) $reason);
+
+    return (bool) preg_match('/سكور|i\s*-?\s*score/iu', $text);
+}
+
+/** «جنائي», «رفض جنائي», «Criminal». */
+public static function isCriminalReason(?string $reason): bool
+{
+    $text = preg_replace(['/[أإآ]/u', '/ة/u', '/ى/u'], ['ا', 'ه', 'ي'], (string) $reason);
+
+    return (bool) preg_match('/جنا(ئ|ي|ء)?ي|criminal/iu', $text);
 }
 
 /** «لم يستدل على العميل» / «لم يستدل علية», «غير مقيم», Aman's «Non-resident». */
@@ -429,6 +451,8 @@ public const PARKING_ACCOUNTS = [
     // Owner 2026-12-17: «لم يستدل عليه» and «حالة ائتمانية مرفوضة» are rejects - same account, same 48 h
     'not_found' => ['reject@motogate.com', 48],
     'credit_rejected' => ['reject@motogate.com', 48],
+    'iscore_rejected' => ['reject@motogate.com', 48],
+    'criminal_rejected' => ['reject@motogate.com', 48],
     'approved' => ['accept@motogate.com', 48],
 ];
 

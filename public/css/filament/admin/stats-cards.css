@@ -208,6 +208,8 @@
 .requests-status-card-ticket       { --c: #f97316; --c2: #fbbf24; }
 .requests-status-card-not-found    { --c: #a16207; --c2: #facc15; }
 .requests-status-card-credit-rejected { --c: #be123c; --c2: #f472b6; }
+.requests-status-card-iscore-rejected { --c: #7c3aed; --c2: #c4b5fd; }
+.requests-status-card-criminal-rejected { --c: #334155; --c2: #94a3b8; }
 .requests-status-card-paused       { --c: #64748b; --c2: #94a3b8; }
 .requests-status-card-paused-aman  { --c: #64748b; --c2: #a5b4fc; }
 .requests-status-card-edited       { --c: #8b5cf6; --c2: #c084fc; }

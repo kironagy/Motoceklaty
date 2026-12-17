@@ -59,6 +59,8 @@
         'ticket'      => 'تيكت',
         'not_found'   => 'لم يستدل عليه',
         'credit_rejected' => 'حالة ائتمانية مرفوضة',
+        'iscore_rejected' => 'مرفوض اي سكور',
+        'criminal_rejected' => 'مرفوض جنائي',
         'paused'      => 'متوقف',
         'paused_aman' => 'متوقف امان',
         'edited'      => 'تم التعديل',

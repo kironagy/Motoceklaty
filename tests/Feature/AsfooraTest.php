@@ -793,7 +793,8 @@ class AsfooraTest extends TestCase
 
         $r = \App\Domain\Asfoora\AsfooraTools::call('aman_sheet_changes', ['apply' => true]);
         $this->assertSame(1, $r['applied']['changed'] ?? null, json_encode($r, JSON_UNESCAPED_UNICODE));
-        $this->assertSame('rejected', DB::table('installment_requests')->where('id', $id)->value('status'));
+        // Owner 2026-12-17: an I-Score («سكور») reject has its own status
+        $this->assertSame('iscore_rejected', DB::table('installment_requests')->where('id', $id)->value('status'));
     }
 
     public function test_his_monthly_sheet_with_titles_above_the_header_and_his_aman_statuses_is_read(): void

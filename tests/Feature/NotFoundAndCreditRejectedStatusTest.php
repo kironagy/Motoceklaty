@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
-/** Owner 2026-12-17: reject statuses «لم يستدل عليه» and «حالة ائتمانية مرفوضة». */
+/** Owner 2026-12-17: reject statuses «لم يستدل عليه», «حالة ائتمانية مرفوضة», «مرفوض اي سكور», «مرفوض جنائي». */
 class NotFoundAndCreditRejectedStatusTest extends TestCase
 {
     use RefreshDatabase;
@@ -63,6 +63,33 @@ class NotFoundAndCreditRejectedStatusTest extends TestCase
 
         $this->assertSame('ticket', InstallmentRequest::rejectionStatus('حالة ائتمانية مرفوضة - العميل لديه طلب مرفوض من قبل'));
         $this->assertSame('rejected', InstallmentRequest::rejectionStatus('وظيفه مرفوضه'));
+    }
+
+    public function test_iscore_and_criminal_rejects_get_their_own_status(): void
+    {
+        Queue::fake();
+        $request = $this->request();
+
+        $request->update(['status' => 'rejected', 'checks_report' => ['مرفوض ايسكور']]);
+        $this->assertSame('iscore_rejected', $request->fresh()->status);
+        $this->assertSame('مرفوض اي سكور', DeliveryResource::STATUS_LABELS['iscore_rejected']);
+        Queue::assertPushed(SendWhatsappStatusNotification::class, fn ($job) => $job->status === 'iscore_rejected');
+        $this->assertStringContainsString('قرار نهائي', app(StaffDecisionService::class)->message($request->fresh(), 'iscore_rejected', 'مرفوض ايسكور'));
+
+        $request->update(['status' => 'pending']);
+        $request->update(['status' => 'rejected', 'checks_report' => ['رفض جنائي']]);
+        $this->assertSame('criminal_rejected', $request->fresh()->status);
+        $this->assertSame('مرفوض جنائي', DeliveryResource::STATUS_LABELS['criminal_rejected']);
+
+        foreach (['ايسكور', 'اي سكور', 'آيسكور', 'اي اسكور', 'iscore', 'I score', 'Auto Rejected-After Submitting App (IScoreAutomationModel)', 'Rejected After CheckIscore',
+            'Rejected I-Score حالة ائتمانية مرفوضة بناء على استعلام البنك المركزي', 'الطلب مرفوض من قبل ايسكور'] as $yes) {
+            $this->assertSame('iscore_rejected', InstallmentRequest::rejectionStatus($yes), $yes);
+        }
+        foreach (['جنائي', 'رفض جنائي', 'Criminal record'] as $yes) {
+            $this->assertSame('criminal_rejected', InstallmentRequest::rejectionStatus($yes), $yes);
+        }
+        $this->assertSame('credit_rejected', InstallmentRequest::rejectionStatus('Credit Confirmation Call حالة ائتمانية مرفوضة'));
+        $this->assertSame('rejected', InstallmentRequest::rejectionStatus('مفيش دخل'));
     }
 
     public function test_the_reason_words(): void

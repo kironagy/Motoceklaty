@@ -34,6 +34,8 @@ class CustomerRequestStatus
         'ticket' => ['اترفض', null],
         'not_found' => ['اترفض', null],
         'credit_rejected' => ['اترفض', null],
+        'iscore_rejected' => ['اترفض', null],
+        'criminal_rejected' => ['اترفض', null],
         'delivered' => ['استلم المكنة', null],
         'canceled' => ['اتلغى', null],
         'delivered_elsewhere' => ['اتقفل', null],

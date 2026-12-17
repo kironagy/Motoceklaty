@@ -71,6 +71,8 @@ class RequestsStatusOverview extends BaseWidget
         $ticket = $counts['ticket'] ?? 0;
         $notFound = $counts['not_found'] ?? 0;
         $creditRejected = $counts['credit_rejected'] ?? 0;
+        $iscoreRejected = $counts['iscore_rejected'] ?? 0;
+        $criminalRejected = $counts['criminal_rejected'] ?? 0;
         $paused = $counts['paused'] ?? 0;
         $pausedAman = $counts['paused_aman'] ?? 0;
         $edited = $counts['edited'] ?? 0;
@@ -93,6 +95,8 @@ class RequestsStatusOverview extends BaseWidget
             $this->card('تيكت', $ticket, 'مرفوض: العميل عنده طلب مرفوض من قبل', 'heroicon-o-ticket', 'ticket', null, ['ticket']),
             $this->card('لم يستدل عليه', $notFound, 'مرفوض: لم يستدل على العميل / غير مقيم', 'heroicon-o-map-pin', 'not-found', null, ['not_found']),
             $this->card('حالة ائتمانية مرفوضة', $creditRejected, 'مرفوض: حالة ائتمانية مرفوضة', 'heroicon-o-credit-card', 'credit-rejected', null, ['credit_rejected']),
+            $this->card('مرفوض اي سكور', $iscoreRejected, 'مرفوض: اي سكور', 'heroicon-o-chart-bar', 'iscore-rejected', null, ['iscore_rejected']),
+            $this->card('مرفوض جنائي', $criminalRejected, 'مرفوض: جنائي', 'heroicon-o-shield-exclamation', 'criminal-rejected', null, ['criminal_rejected']),
 
             $this->card('متوقف', $paused, 'طلبات موقوفة مؤقتًا', 'heroicon-o-pause-circle', 'paused', null, ['paused']),
             $this->card('متوقف امان', $pausedAman, 'طلبات متوقفة عند أمان', 'heroicon-o-pause-circle', 'paused-aman', null, ['paused_aman']),

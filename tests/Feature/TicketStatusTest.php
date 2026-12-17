@@ -60,7 +60,8 @@ class TicketStatusTest extends TestCase
 
         $request->update(['status' => 'rejected', 'checks_report' => ['الطلب مرفوض من قبل ايسكور']]);
 
-        $this->assertSame('rejected', $request->fresh()->status);
+        // not «تيكت»: an I-Score reject (its own status since 2026-12-17)
+        $this->assertSame('iscore_rejected', $request->fresh()->status);
     }
 
     public function test_the_reason_words(): void
