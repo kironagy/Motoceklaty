@@ -24,7 +24,9 @@ class RecordWorkProfileTool implements WriteTool
     public function description(): string
     {
         return 'Record the applicant\'s work as you understood it from HIS words (evidence = his exact words), each time he says something new about it, '
-            .'before any tool that depends on his work. Unknown when not said; a request to be labelled is not a fact.';
+            .'before any tool that depends on his work. Unknown when not said; a request to be labelled is not a fact. '
+            .'Call it in the SAME step as the tool that needs his work (get_installment_offer, check_eligibility, get_application_requirements, send_application_link): '
+            .'it always runs first, and that tool waits (WORK_PROFILE_FIRST) only if this record changed something you must read.';
     }
 
     public function inputSchema(): array

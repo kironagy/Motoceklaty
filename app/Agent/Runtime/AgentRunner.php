@@ -368,7 +368,9 @@ class AgentRunner
 
                 $toolCalls = $response->toolCalls;
                 // the step's tools run before its reply is judged
-                usort($toolCalls, fn ($a, $b) => ($a['name'] === 'send_reply') <=> ($b['name'] === 'send_reply'));
+                // توفير التوكنز 2026-12-16: تسجيل شغله يتنفذ قبل أي أداة في نفس الخطوة،
+                // عشان الأداة اللي محتاجاه تقرا التسجيل الجديد من غير نداء زيادة للموديل.
+                usort($toolCalls, fn ($a, $b) => $this->stepOrder($a['name']) <=> $this->stepOrder($b['name']));
 
                 if ($toolCalls === []) {
                     $toolCalls = [['id' => 'implicit', 'name' => 'send_reply', 'args' => ['messages' => [implode(' ', $response->textParts)]]]];
@@ -376,8 +378,23 @@ class AgentRunner
                     $contents[] = $this->modelToolCallContent($response);
                 }
 
+                /** @var array{held: ?string, type: ?string}|null $workRecorded what record_work_profile did in THIS step */
+                $workRecorded = null;
+
                 foreach ($toolCalls as $toolCall) {
                     $toolCallCount++;
+
+                    // التسجيل في نفس الخطوة ما عدّاش زي ما هو: الأداة اللي بتعتمد على شغله والرد
+                    // يستنوا الموديل يقرا نتيجته - نفس اللي كان بيحصل لما كانوا في خطوتين.
+                    if ($workRecorded !== null && ($held = $this->heldAfterWorkRecord($toolCall, $workRecorded)) !== null) {
+                        $guardEvents[] = ['code' => 'HELD_AFTER_WORK_PROFILE', 'args' => ['tool' => $toolCall['name'], 'reason' => $held]];
+                        $contents[] = $this->toolResultContent($toolCall['id'], $toolCall['name'], ['ok' => false, 'error' => [
+                            'code' => 'WORK_PROFILE_FIRST',
+                            'detail' => 'Not run: record_work_profile in this same step '.$held.'. Read its result above first, then call this again only if it is still needed.',
+                        ]]);
+
+                        continue;
+                    }
 
                     // Owner 2026-10-06 (no loops): the same lookup again, or a
                     // third call of one tool, adds nothing - the next step replies.
@@ -585,6 +602,11 @@ class AgentRunner
                     }
 
                     $result = $this->tools->execute($toolCall['name'], $toolCall['args'], $ctx);
+
+                    if ($toolCall['name'] === 'record_work_profile') {
+                        $workRecorded = $this->workRecordOutcome($result);
+                    }
+
                     // Quoting is optional presentation metadata. An invented
                     // quote must not discard an otherwise valid customer reply.
                     if ($toolCall['name'] === 'send_reply' && data_get($result, 'error.code') === 'QUOTE_NOT_FOUND') {
@@ -789,6 +811,54 @@ class AgentRunner
      *
      * @param  array<string, int>  $callsSeen
      */
+    /** Tools that read his recorded work: in a step with record_work_profile they run after it. */
+    public const WORK_DEPENDENT_TOOLS = ['get_installment_offer', 'get_installment_options', 'check_eligibility', 'get_application_requirements',
+        'send_application_link', 'start_application', 'update_application_selection', 'submit_application'];
+
+    /** record_work_profile first, send_reply last, the rest in the model's order (usort is stable). */
+    private function stepOrder(string $tool): int
+    {
+        return match ($tool) {
+            'record_work_profile' => 0,
+            'send_reply' => 2,
+            default => 1,
+        };
+    }
+
+    /** @return array{held: ?string, type: ?string} */
+    private function workRecordOutcome(array $result): array
+    {
+        $data = (array) ($result['data'] ?? []);
+
+        $held = match (true) {
+            ! ($result['ok'] ?? false) => 'was refused ('.(data_get($result, 'error.code') ?: 'error').')',
+            isset($data['previous_application_closed']) => 'closed the previous applicant\'s application',
+            isset($data['other_applicant_line']) => 'says the person applying has no work',
+            ($data['age_blocked'] ?? false) === true => 'found an age problem',
+            default => null,
+        };
+
+        return ['held' => $held, 'type' => isset($data['customer_type']) ? (string) $data['customer_type'] : null];
+    }
+
+    /** Why this call waits for the model to read the work record of this step, or null to run it. */
+    private function heldAfterWorkRecord(array $toolCall, array $workRecorded): ?string
+    {
+        $dependent = in_array($toolCall['name'], self::WORK_DEPENDENT_TOOLS, true);
+
+        if ($workRecorded['held'] !== null && ($dependent || $toolCall['name'] === 'send_reply')) {
+            return $workRecorded['held'];
+        }
+
+        $passedType = $toolCall['args']['customer_type'] ?? null;
+
+        if ($dependent && is_string($passedType) && $passedType !== '' && $workRecorded['type'] !== null && $passedType !== $workRecorded['type']) {
+            return 'recorded customer_type '.$workRecorded['type'].', not '.$passedType;
+        }
+
+        return null;
+    }
+
     private function isLoopingCall(array $toolCall, array &$callsSeen): bool
     {
         $args = (array) ($toolCall['args'] ?? []);
