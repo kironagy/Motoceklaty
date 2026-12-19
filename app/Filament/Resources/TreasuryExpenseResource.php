@@ -135,17 +135,17 @@ class TreasuryExpenseResource extends Resource
                 ->columnSpanFull(),
 
             static::entries('items', 'بنود الصرف', 'إضافة بند صرف', [
-                Forms\Components\Select::make('category')
+                Forms\Components\ToggleButtons::make('category')
                     ->label('نوع الصرف')
                     ->options(TreasuryExpenseItem::CATEGORIES)
-                    ->placeholder('اختار النوع الأول')
                     // items written before the categories open as «أخرى» with their text
-                    ->afterStateHydrated(function (Forms\Components\Select $component, $state, $record) {
+                    ->afterStateHydrated(function (Forms\Components\ToggleButtons $component, $state, $record) {
                         if (blank($state) && $record) {
                             $component->state('other');
                         }
                     })
-                    ->native(false)
+                    ->inline()
+                    ->columnSpanFull()
                     ->live()
                     ->required()
                     ->disabled(fn ($record) => ! static::canCurrentUserControlItem($record))
@@ -213,7 +213,8 @@ class TreasuryExpenseResource extends Resource
                     ->label('وقت إضافة البند')
                     ->content(fn ($record) => $record?->created_at
                         ? static::dateTimeFormat($record->created_at)
-                        : 'هيظهر بعد الحفظ')
+                        : null)
+                    ->visible(fn ($record) => filled($record?->created_at))
                     ->columnSpanFull(),
 
                 Forms\Components\Placeholder::make('locked_notice')

@@ -57,8 +57,8 @@
             data-text="{{ mb_strtolower($letter->customer_name.' '.$machine) }}" data-kind="{{ $cash ? 'cash' : 'installment' }}" data-due="{{ $remaining > 0 ? 1 : 0 }}"
             x-show="sale($el)" style="--i: {{ min($loop->index, 12) }}">
             <div class="face">
-                @if ($canOpenSale)
-                    <a class="open" href="{{ route('letters.print-sale', $letter) }}" aria-label="مبايعة {{ $letter->customer_name }}" title="افتح المبايعة"></a>
+                @if ($canOpenLetter)
+                    <a class="open" href="{{ \App\Filament\Resources\LetterResource::getUrl('edit', ['record' => $letter]) }}" aria-label="جواب {{ $letter->customer_name }}" title="افتح الجواب"></a>
                 @endif
                 <header><em>{{ $cash ? 'كاش' : 'قسط' }}</em><span>{{ $machine }}</span></header>
                 <h4>{{ $letter->customer_name ?: '-' }}</h4>

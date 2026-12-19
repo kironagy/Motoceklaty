@@ -480,6 +480,10 @@
     -webkit-backdrop-filter: blur(14px);
 }
 
+/* an open list must not slide under the sticky save bar; the field's own ring is enough on focus */
+.fi-resource-treasury-expenses .fi-form:has(.choices.is-open) .fi-form-actions { position: static; }
+.fi-resource-treasury-expenses .choices:focus-visible { outline: none !important; }
+
 /* ---------- motion ---------- */
 @keyframes mg-tr-up { from { opacity: 0; transform: translateY(22px); } }
 @keyframes mg-tr-turn { from { transform: rotate(-220deg); } }

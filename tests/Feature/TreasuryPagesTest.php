@@ -114,7 +114,7 @@ class TreasuryPagesTest extends TestCase
 
         Livewire::test(ViewTreasuryExpense::class, ['record' => $this->december->id])
             ->assertSee('Owner top up')->assertSee('53,949.50')->assertSee('الليمت المسحوب')
-            ->assertSee('print-sale', false);
+            ->assertSee('/admin/letters/', false)->assertDontSee('print-sale', false);
     }
 
     public function test_an_advance_follows_its_item_into_the_salary(): void

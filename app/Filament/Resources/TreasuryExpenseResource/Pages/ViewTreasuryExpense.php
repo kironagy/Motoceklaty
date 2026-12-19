@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TreasuryExpenseResource\Pages;
 
 use App\Filament\Resources\LetterResource;
 use App\Filament\Resources\TreasuryExpenseResource;
+use App\Models\Letter;
 use App\Models\TreasuryExpense;
 use App\Support\Access;
 use App\Support\Treasury;
@@ -76,7 +77,7 @@ class ViewTreasuryExpense extends ViewRecord
             'days' => $this->days($month, $expenses, $letters, $deposits),
             'canEdit' => TreasuryExpenseResource::canEdit(new TreasuryExpense),
             'canReturn' => Access::full(LetterResource::class),
-            'canOpenSale' => Access::allows(LetterResource::class, 'view'),
+            'canOpenLetter' => LetterResource::canEdit(new Letter),
         ];
     }
 
