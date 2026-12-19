@@ -15,6 +15,9 @@ class InventoryStock
     public const PIECE_FIELDS = ['chassis_image', 'engine_image', 'color', 'chassis_number', 'engine_number'];
     public const SALE_FIELDS = ['customer_name', 'customer_id_image', 'national_id', 'phone', 'address', 'cash', 'limit', 'admin_fees', 'paid', 'remaining', 'chassis_number', 'engine_number'];
 
+    /** Details of the deal, kept on the letter only. */
+    public const DEAL_FIELDS = ['company_customer_name', 'payment_type', 'withdrawal_number', 'withdrawn_amount', 'fees_type', 'dealer'];
+
     public function warehouses(): Builder
     {
         return Warehouse::query()->when(! Access::full(InventoryResource::class),
@@ -97,6 +100,12 @@ class InventoryStock
             'customer_name' => ['required', 'string', 'max:255'], 'phone' => ['required', 'string', 'max:30'],
             'chassis_number' => ['required', 'string', 'max:255'], 'engine_number' => ['required', 'string', 'max:255'],
             ...collect(['cash', 'limit', 'admin_fees', 'paid', 'remaining'])->mapWithKeys(fn ($field) => [$field => ['nullable', 'numeric', 'min:0', 'max:99999999']])->all(),
+            'company_customer_name' => ['nullable', 'string', 'max:255'],
+            'payment_type' => ['nullable', 'in:' . implode(',', array_keys(Letter::PAYMENT_TYPES))],
+            'withdrawal_number' => ['nullable', 'string', 'max:255'],
+            'withdrawn_amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'fees_type' => ['nullable', 'in:' . implode(',', array_keys(Letter::FEES_TYPES))],
+            'dealer' => ['nullable', 'in:' . implode(',', array_keys(Letter::DEALERS))],
         ])->validate();
         return DB::transaction(function () use ($machine, $data) {
             $item = $this->available($machine->id)->whereHas('inventory', fn ($q) => $q->where('warehouse_id', $data['warehouse_id']))
@@ -110,6 +119,7 @@ class InventoryStock
                 'inventory_id' => $item->inventory_id, 'inventory_item_id' => $item->id,
                 'warehouse_id' => $item->inventory->warehouse_id,
                 ...Arr::only($item->toArray(), self::PIECE_FIELDS), ...$sale,
+                ...Arr::only($data, self::DEAL_FIELDS),
                 'sold_by' => $sellerId,
             ]);
             $item->fill($sale);

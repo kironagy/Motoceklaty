@@ -89,14 +89,14 @@ class InventoryResource extends Resource
                 ])->columns(2),
                 Forms\Components\Wizard\Step::make('بيانات العميل')->icon('heroicon-o-user')->schema([
                     TextInput::make('customer_name')->label('اسم العميل')->required()->maxLength(255),
+                    TextInput::make('company_customer_name')->label('اسم العميل في الشركة')->maxLength(255),
                     TextInput::make('phone')->label('رقم الهاتف')->tel()->required()->maxLength(30),
                     TextInput::make('national_id')->label('الرقم القومي')->nullable()->regex('/^[0-9]{14}$/')->maxLength(14),
                     TextInput::make('address')->label('العنوان')->maxLength(2000),
                     FileUpload::make('customer_id_image')->label('صورة البطاقة')->image()->disk('public')->visibility('public')->directory('customer-id')->columnSpanFull(),
                 ])->columns(2),
                 Forms\Components\Wizard\Step::make('الحساب والتأكيد')->icon('heroicon-o-banknotes')->schema([
-                    ...collect(['cash' => 'كاش', 'limit' => 'ليمت', 'admin_fees' => 'المصاريف الإدارية', 'paid' => 'المدفوع', 'remaining' => 'المتبقي'])
-                        ->map(fn ($label, $key) => TextInput::make($key)->label($label)->numeric()->minValue(0)->maxValue(99999999)->suffix('جنيه'))->values()->all(),
+                    ...static::paymentFields(),
                     Forms\Components\Placeholder::make('seller')->label('البيعة هتتسجل باسم')->content(fn () => Access::user()?->name ?? '-')->columnSpanFull(),
                     Forms\Components\Placeholder::make('sale_note')->hiddenLabel()->content('بالتأكيد: تتحول القطعة إلى مباعة ويُنشأ جواب بنفس بياناتها وبيانات العميل، بدون حذف سجل القطعة.')->columnSpanFull(),
                 ])->columns(2),
@@ -107,6 +107,19 @@ class InventoryResource extends Resource
                     ->body('البيعة اتسجلت باسم: ' . (Access::user()?->name ?? '-'))->send();
                 if (LetterResource::canEdit($letter)) return redirect(LetterResource::getUrl('edit', ['record' => $letter]));
             });
+    }
+
+    private static function paymentFields(): array
+    {
+        $money = fn (string $key, string $label) => TextInput::make($key)->label($label)->numeric()->minValue(0)->maxValue(99999999)->suffix('جنيه');
+        [$type, $number, $amount, $fees, $dealer] = LetterResource::dealFields();
+
+        return [
+            $type->required(), $number, $amount, $fees, $dealer,
+            $money('admin_fees', 'المصاريف الإدارية')->visible(fn (Forms\Get $get) => LetterResource::showsAdminFees($get))
+                ->required(fn (Forms\Get $get) => in_array('with', (array) $get('fees_type'), true) && in_array('installment', (array) $get('payment_type'), true)),
+            $money('cash', 'كاش'), $money('limit', 'ليمت'), $money('paid', 'المدفوع'), $money('remaining', 'المتبقي'),
+        ];
     }
 
     public static function canSell(): bool

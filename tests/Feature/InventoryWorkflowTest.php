@@ -99,7 +99,7 @@ class InventoryWorkflowTest extends TestCase
             ->setTableActionData(['warehouse_id' => $this->warehouse->id])
             ->setTableActionData(['inventory_item_id' => $back->id])
             ->assertTableActionDataSet(['chassis_number' => 'CH-1', 'customer_name' => null])
-            ->setTableActionData(['customer_name' => 'New Buyer', 'phone' => '01000000001'])
+            ->setTableActionData(['customer_name' => 'New Buyer', 'phone' => '01000000001', 'payment_type' => ['cash']])
             ->callMountedTableAction()
             ->assertHasNoTableActionErrors();
         $this->assertSame('New Buyer', Letter::sole()->customer_name);
@@ -145,10 +145,39 @@ class InventoryWorkflowTest extends TestCase
 
     public function test_sale_action_submits_the_customer_and_payment_fields_to_letters(): void
     {
-        Livewire::test(ListInventories::class)->callTableAction('sell', $this->machine, data: $this->saleData())->assertHasNoTableActionErrors();
+        Livewire::test(ListInventories::class)->callTableAction('sell', $this->machine, data: [...$this->saleData(), 'payment_type' => ['cash']])->assertHasNoTableActionErrors();
         $this->assertDatabaseHas('letters', ['inventory_item_id' => $this->piece->id, 'customer_name' => 'Test Customer', 'paid' => 1000]);
         $this->assertNotNull($this->piece->fresh()->sold_at);
     }
+    public function test_installment_sale_keeps_the_deal_details_on_the_letter(): void
+    {
+        Livewire::test(ListInventories::class)->callTableAction('sell', $this->machine, data: [
+            ...$this->saleData(), 'company_customer_name' => 'Company Name', 'payment_type' => ['installment'],
+            'withdrawal_number' => 'W-7', 'withdrawn_amount' => 30000, 'fees_type' => ['with'], 'dealer' => ['hawy'], 'admin_fees' => 700,
+        ])->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('letters', [
+            'company_customer_name' => 'Company Name', 'payment_type' => 'installment', 'withdrawal_number' => 'W-7',
+            'withdrawn_amount' => 30000, 'fees_type' => 'with', 'dealer' => 'hawy', 'admin_fees' => 700,
+        ]);
+    }
+
+    public function test_sale_checkboxes_are_single_choice_and_load_in_the_letter_edit_page(): void
+    {
+        Livewire::test(ListInventories::class)->mountTableAction('sell', $this->machine)
+            ->setTableActionData(['payment_type' => ['cash']])
+            ->set('mountedTableActionsData.0.payment_type', ['cash', 'installment'])
+            ->assertTableActionDataSet(['payment_type' => ['installment']]);
+
+        $letter = $this->stock->sell($this->machine, [...$this->saleData(), 'payment_type' => 'installment', 'dealer' => 'yasser_galal']);
+
+        Livewire::test(\App\Filament\Resources\LetterResource\Pages\EditLetter::class, ['record' => $letter->getKey()])
+            ->assertFormSet(['payment_type' => ['installment'], 'dealer' => ['yasser_galal'], 'fees_type' => []])
+            ->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame(['installment', 'yasser_galal'], [$letter->fresh()->payment_type, $letter->fresh()->dealer]);
+    }
+
     private function saleData(): array
     {
         return ['warehouse_id' => $this->warehouse->id, 'inventory_item_id' => $this->piece->id, 'customer_name' => 'Test Customer', 'phone' => '01000000000', 'chassis_number' => 'CH-1', 'engine_number' => 'EN-1', 'cash' => 50000, 'limit' => 0, 'admin_fees' => 100, 'paid' => 1000, 'remaining' => 49100];

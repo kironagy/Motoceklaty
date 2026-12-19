@@ -57,7 +57,7 @@ class StaffAccessRulesTest extends TestCase
             ->assertTableActionVisible('sell', $machine)
             ->callTableAction('sell', $machine, data: [
                 'warehouse_id' => $warehouse->id, 'inventory_item_id' => $piece->id, 'customer_name' => 'Customer',
-                'phone' => '01000000000', 'chassis_number' => 'CH', 'engine_number' => 'EN', 'paid' => 100,
+                'phone' => '01000000000', 'chassis_number' => 'CH', 'engine_number' => 'EN', 'paid' => 100, 'payment_type' => ['cash'],
             ])
             ->assertHasNoTableActionErrors();
 

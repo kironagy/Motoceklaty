@@ -81,6 +81,35 @@ protected static function isSuperAdmin(): bool
         ])->fullWidth()->visible(fn (?Letter $record) => filled($record?->getRawOriginal($field)));
     }
 
+    /** Checkboxes where ticking one unticks the other; saved as a single value. */
+    public static function singleChoice(string $name, string $label, array $options): Forms\Components\CheckboxList
+    {
+        return Forms\Components\CheckboxList::make($name)->label($label)->options($options)->columns(2)->live()
+            ->afterStateHydrated(fn (Forms\Components\CheckboxList $component, $state) => $component->state(filled($state) ? (array) $state : []))
+            ->afterStateUpdated(fn (Forms\Set $set, $state) => $set($name, array_slice(array_values((array) $state), -1)))
+            ->dehydrateStateUsing(fn ($state) => array_values((array) $state)[0] ?? null);
+    }
+
+    /** Payment type, the withdrawal details of an installment sale, and whose dealer share it is. */
+    public static function dealFields(): array
+    {
+        $installment = fn (Forms\Get $get) => in_array('installment', (array) $get('payment_type'), true);
+
+        return [
+            static::singleChoice('payment_type', 'طريقة البيع', Letter::PAYMENT_TYPES)->columnSpanFull(),
+            Forms\Components\TextInput::make('withdrawal_number')->label('رقم السحبة')->maxLength(255)->visible($installment),
+            Forms\Components\TextInput::make('withdrawn_amount')->label('المبلغ المسحوب')->numeric()->minValue(0)->maxValue(99999999)->suffix('جنيه')->visible($installment),
+            static::singleChoice('fees_type', 'المصاريف', Letter::FEES_TYPES)->visible($installment),
+            static::singleChoice('dealer', 'جزء التاجر', Letter::DEALERS)->visible($installment),
+        ];
+    }
+
+    /** Installment sales without fees have no administrative fees input. */
+    public static function showsAdminFees(Forms\Get $get): bool
+    {
+        return ! in_array('installment', (array) $get('payment_type'), true) || in_array('with', (array) $get('fees_type'), true);
+    }
+
     public static function form(Form $form): Form
     {
         return $form
@@ -169,6 +198,7 @@ protected static function isSuperAdmin(): bool
                     ->icon('heroicon-o-user')
                     ->schema([
                         Forms\Components\TextInput::make('customer_name')->label('اسم العميل'),
+                        Forms\Components\TextInput::make('company_customer_name')->label('اسم العميل في الشركة')->maxLength(255),
                         Forms\Components\TextInput::make('national_id')->label('الرقم القومي'),
                         Forms\Components\TextInput::make('phone')->label('رقم الهاتف'),
 
@@ -182,6 +212,12 @@ protected static function isSuperAdmin(): bool
             ->imageEditor()
             ->columnSpanFull(),
                     ])
+                    ->columns(2),
+
+                Forms\Components\Section::make('بيانات البيع')
+                    ->icon('heroicon-o-clipboard-document-list')
+                    ->schema(static::dealFields())
+                    ->disabled(fn () => static::adminCannotEditMoney())
                     ->columns(2),
 
                 Forms\Components\Section::make('البيانات المالية')
@@ -205,6 +241,7 @@ protected static function isSuperAdmin(): bool
 
                         Forms\Components\TextInput::make('admin_fees')
                             ->label('مصاريف إدارية')
+                            ->visible(fn (Forms\Get $get) => static::showsAdminFees($get))
                             ->numeric()
                             ->disabled(fn () => static::adminCannotEditMoney())
                             ->dehydrated(fn () => ! static::adminCannotEditMoney()),
@@ -312,6 +349,12 @@ Tables\Columns\TextColumn::make('inventory.warehouse.name')
                         ->color('success')
                         ->weight(FontWeight::SemiBold)
                         ->searchable(),
+
+                    Tables\Columns\TextColumn::make('dealer')
+                        ->label('جزء التاجر')
+                        ->formatStateUsing(fn ($state) => 'مسحوبة تبع: '.(Letter::DEALERS[$state] ?? $state))
+                        ->icon('heroicon-o-briefcase')
+                        ->color('warning'),
 
                     Tables\Columns\TextColumn::make('phone')
                         ->label('رقم الهاتف')

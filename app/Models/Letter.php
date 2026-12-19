@@ -7,6 +7,10 @@ use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
 class Letter extends Model
 {
+    public const PAYMENT_TYPES = ['cash' => 'كاش', 'installment' => 'قسط'];
+    public const FEES_TYPES = ['with' => 'بمصاريف', 'without' => 'بدون مصاريف'];
+    public const DEALERS = ['yasser_galal' => 'ياسر جلال', 'hawy' => 'الحاوي'];
+
     use LogsActivity;
 
     public function getActivitylogOptions(): LogOptions
@@ -41,6 +45,12 @@ class Letter extends Model
         'chassis_number',
         'engine_number',
         'sold_by',
+        'company_customer_name',
+        'payment_type',
+        'withdrawal_number',
+        'withdrawn_amount',
+        'fees_type',
+        'dealer',
     ];
 
     protected $casts = [
@@ -49,6 +59,7 @@ class Letter extends Model
         'admin_fees' => 'decimal:2',
         'paid' => 'decimal:2',
         'remaining' => 'decimal:2',
+        'withdrawn_amount' => 'decimal:2',
             'returned_at' => 'datetime',
 
     'is_returned' => 'boolean',
