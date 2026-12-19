@@ -154,6 +154,8 @@ class EditDelivery extends EditRecord
         // Owner 2026-11-23: a reason saved as parts ({"aman": ...}, {"customer": ...}) showed "[object Object]"
         $data['checks_report'] = DeliveryResource::reasonText($data['checks_report'] ?? null);
 
+        $data['guarantors'] = DeliveryResource::guarantorRows($data);
+
         if ($fixed !== []) {
             \Filament\Notifications\Notification::make()
                 ->title('تم تصحيح صيغة: ' . implode(' + ', $fixed))
@@ -201,6 +203,7 @@ class EditDelivery extends EditRecord
             'pension_statement_file',
             'commercial_reg_file',
             'tax_card_file',
+            'utility_receipt_file',
         ];
 
         foreach ($singleFileFields as $field) {
@@ -275,6 +278,7 @@ class EditDelivery extends EditRecord
                 ->send();
         }
     unset($data['request_type']);
+    $data = DeliveryResource::withGuarantorColumns($data);
     // Requests from the website form or the bot store the address as free text only,
     // so an empty structured build must not wipe it.
     $fullAddress = DeliveryResource::buildFullAddressFromData($data);
@@ -382,8 +386,6 @@ class EditDelivery extends EditRecord
             'applicant_address' => 'العنوان',
             'applicant_national_id' => 'رقم بطاقة العميل',
             'deposit' => 'المقدم',
-            'guarantor_name' => 'اسم الضامن',
-            'guarantor_phone' => 'رقم هاتف الضامن',
             'work_status' => 'الحالة الوظيفية',
             'work_address' => 'عنوان العمل',
             'salary_amount' => 'المرتب',
@@ -399,6 +401,18 @@ class EditDelivery extends EditRecord
             if ($oldValue !== $newValue) {
                 $changes[] = $label;
             }
+        }
+
+        $guarantorText = fn (array $rows) => json_encode(array_map(
+            fn ($row) => array_map(
+                fn ($key) => (string) $this->normalizeSingleFile($row[$key] ?? null),
+                ['name', 'phone', 'address', 'guarantor_id_image', 'guarantor_id_back_image'],
+            ),
+            array_values($rows),
+        ));
+
+        if (array_key_exists('guarantors', $new) && $guarantorText(DeliveryResource::guarantorRows($old)) !== $guarantorText((array) $new['guarantors'])) {
+            $changes[] = 'بيانات الضامن';
         }
 
         $newStatus = $new['status'] ?? $this->record->status;
@@ -433,18 +447,6 @@ class EditDelivery extends EditRecord
         $this->record->status_updated_by = Auth::id();
         // Owner 2026-12-11: a reject / cancel tells the customer only when «ابعت رسالة للعميل» is on
         $this->record->notifyCustomer = (bool) ($this->data['notify_customer'] ?? false);
-
-        // حافظ على صور الضامن لو لم يتم رفع صور جديدة.
-        foreach ([
-            'guarantor_id_image',
-            'guarantor_id_back_image',
-        ] as $fileField) {
-            if (! array_key_exists($fileField, $this->data) || blank($this->data[$fileField])) {
-                $this->data[$fileField] = self::uploadState($this->record->{$fileField});
-            } else {
-                $this->data[$fileField] = self::uploadState($this->normalizeSingleFile($this->data[$fileField]));
-            }
-        }
 
         $changesList = implode(' + ', $changes);
         $authId = Auth::id();

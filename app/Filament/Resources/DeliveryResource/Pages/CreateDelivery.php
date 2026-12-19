@@ -50,6 +50,8 @@ class CreateDelivery extends CreateRecord
         $this->halt();
     }
 
+    $data = DeliveryResource::withGuarantorColumns($data);
+
     $fullAddress = DeliveryResource::buildFullAddressFromData($data);
     if ($fullAddress !== '') {
         $data['applicant_address'] = $fullAddress;

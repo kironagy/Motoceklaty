@@ -1167,6 +1167,22 @@ $complete =
 
              
                
+                    Forms\Components\FileUpload::make('utility_receipt_file')
+                        ->label('وصل المرافق')
+                        ->directory('installments/utility_receipts')
+                        ->visibility('public')
+                        ->image()
+                        ->orientImagesFromExif()
+                        ->imageEditor()
+                        ->maxSize(15360)
+                        ->imageResizeTargetWidth('1600')
+                        ->imageResizeMode('contain')
+                        ->imageResizeUpscale(false)
+                        ->downloadable()
+                        ->openable()
+                        ->nullable(),
+
+
 // =====================================================
 // 🔹 العنوان السكني
 // =====================================================
@@ -1690,194 +1706,67 @@ Forms\Components\TextInput::make('work_apartment')
     ->icon('heroicon-o-user-group')
     ->collapsible()
     ->collapsed()
-     ->visible(fn (Get $get) => $get('work_status') === 'pension')
-
+    // colored only where a guarantor is a must (pension)
     ->extraAttributes(function (Get $get) {
-
-        $installmentType = $get('installment_type');
-
-        // نظام حالا
-        if ($installmentType === 'حالا') {
-
-           $guarantors = $get('guarantors') ?? [];
-
-// لو البيانات جاية String JSON من قاعدة البيانات
-if (is_string($guarantors)) {
-    $guarantors = json_decode($guarantors, true) ?? [];
-}
-
-// تأكيد إنها Array
-if (!is_array($guarantors)) {
-    $guarantors = [];
-}
-
-$complete = !empty($guarantors);
-
-if ($complete) {
-    foreach ($guarantors as $guarantor) {
-
-        // حماية إضافية لو عنصر الضامن نفسه مش Array
-        if (!is_array($guarantor)) {
-            $complete = false;
-            break;
+        if ($get('work_status') !== 'pension') {
+            return [];
         }
 
-        if (
-            blank($guarantor['name'] ?? null) ||
-            blank($guarantor['phone'] ?? null) ||
-            blank($guarantor['address'] ?? null)
-        ) {
-            $complete = false;
-            break;
-        }
-    }
-}
-            return [
-                'class' => self::sectionStatusClass($complete),
-            ];
-        }
+        $rows = collect($get('guarantors') ?? []);
+        $complete = $rows->isNotEmpty()
+            && $rows->every(fn ($row) => filled($row['name'] ?? null) && filled($row['phone'] ?? null));
 
-        // باقي الأنظمة
-        $complete =
-            filled($get('guarantor_name')) &&
-            filled($get('guarantor_phone'));
-
-        return [
-            'class' => self::sectionStatusClass($complete),
-        ];
+        return ['class' => self::sectionStatusClass($complete)];
     })
     ->schema([
-
-                    // — لو النظام "حالا" → نظهر Repeater (عدة ضمـان)
                     Forms\Components\Repeater::make('guarantors')
-                        ->label('الضامنون (خاص بنظام حالا)')
+                        ->label('الضامنون')
                         ->schema([
-                            Forms\Components\TextInput::make('name')->label('اسم الضامن')->required(),
-                            Forms\Components\TextInput::make('phone')->label('رقم هاتف الضامن')->required(),
+                            Forms\Components\TextInput::make('name')->label('اسم الضامن')
+                                ->required(fn (Get $get) => $get('../../installment_type') === 'حالا'),
+                            Forms\Components\TextInput::make('phone')->label('رقم هاتف الضامن')
+                                ->required(fn (Get $get) => $get('../../installment_type') === 'حالا'),
                             Forms\Components\TextInput::make('address')->label('العنوان')->placeholder('عنوان الضامن'),
 
-                            // رفع صورة وجه البطاقة داخل الـ Repeater
                             Forms\Components\FileUpload::make('guarantor_id_image')
                                 ->label('بطاقة الضامن (الوجه)')
-    ->orientImagesFromExif()
-    ->imageEditor()
-    ->imageEditorAspectRatios([
-        '3:4',
-        '4:5',
-    ])
-    ->maxSize(15360)
-    ->imageResizeTargetWidth('1600')
-    ->imageResizeMode('contain')
-    ->imageResizeUpscale(false)
                                 ->directory('installments/guarantors')
                                 ->visibility('public')
                                 ->image()
+                                ->orientImagesFromExif()
+                                ->imageEditor()
+                                ->imageEditorAspectRatios(['3:4', '4:5'])
+                                ->maxSize(15360)
+                                ->imageResizeTargetWidth('1600')
+                                ->imageResizeMode('contain')
+                                ->imageResizeUpscale(false)
+                                ->downloadable()
+                                ->openable()
                                 ->nullable()
-                                ->visible(fn($get) => $get('installment_type') !== 'حالا')
-                                ->dehydrated(fn($state) => filled($state)),
+                                ->dehydrated(fn ($state) => filled($state)),
 
                             Forms\Components\FileUpload::make('guarantor_id_back_image')
                                 ->label('بطاقة الضامن (الظهر)')
-    ->orientImagesFromExif()
-    ->imageEditor()
-    ->imageEditorAspectRatios([
-        '3:4',
-        '4:5',
-    ])
-    ->maxSize(15360)
-    ->imageResizeTargetWidth('1600')
-    ->imageResizeMode('contain')
-    ->imageResizeUpscale(false)
                                 ->directory('installments/guarantors')
                                 ->visibility('public')
                                 ->image()
+                                ->orientImagesFromExif()
+                                ->imageEditor()
+                                ->imageEditorAspectRatios(['3:4', '4:5'])
+                                ->maxSize(15360)
+                                ->imageResizeTargetWidth('1600')
+                                ->imageResizeMode('contain')
+                                ->imageResizeUpscale(false)
+                                ->downloadable()
+                                ->openable()
                                 ->nullable()
-                                ->visible(fn($get) => $get('installment_type') !== 'حالا')
-                                ->dehydrated(fn($state) => filled($state)),
+                                ->dehydrated(fn ($state) => filled($state)),
                         ])
-                        ->visible(fn($get) => $get('installment_type') === 'حالا') // شرط الظهور
-                        ->createItemButtonLabel('أضف ضامن')
+                        ->defaultItems(0)
+                        ->addActionLabel('أضف ضامن')
                         ->collapsible()
                         ->columnSpan('full'),
-
-                    // — الحقول التقليدية (لأي نظام آخر) — تبقى كما هي
-                    Forms\Components\TextInput::make('guarantor_name')
-                        ->label('اسم الضامن')
-                        ->visible(fn($get) => $get('installment_type') !== 'حالا'),
-
-                    Forms\Components\TextInput::make('guarantor_phone')
-                        ->label('رقم هاتف الضامن')
-                        ->visible(fn($get) => $get('installment_type') !== 'حالا'),
-
-                    Forms\Components\View::make('filament.custom.download')
-                        ->dehydrated(false)
-
-                        ->viewData([
-                            'url' => fn($record) => $record?->guarantor_id_image
-                                ? asset('storage/' . $record->guarantor_id_image)
-                                : null,
-                            'label' => 'تحميل وجه البطاقة الحالي',
-                        ])
-                        ->visible(
-                            fn($record, $get) =>
-                            $record &&
-                            $record->guarantor_id_image &&
-                            $get('installment_type') !== 'حالا'
-                        ),
-
-                    Forms\Components\FileUpload::make('guarantor_id_image')
-                        ->label('بطاقة الضامن (الوجه)')
-    ->orientImagesFromExif()
-    ->imageEditor()
-    ->imageEditorAspectRatios([
-        '3:4',
-        '4:5',
-    ])
-    ->maxSize(15360)
-    ->imageResizeTargetWidth('1600')
-    ->imageResizeMode('contain')
-    ->imageResizeUpscale(false)
-                        ->directory('installments/guarantors')
-                        ->visibility('public')
-                        ->image()
-                        ->nullable()
-                        ->visible(fn($get) => $get('installment_type') !== 'حالا'),
-
-                    Forms\Components\View::make('filament.custom.download')
-                        ->dehydrated(false)
-
-                        ->viewData([
-                            'url' => fn($record) => $record?->guarantor_id_back_image
-                                ? asset('storage/' . $record->guarantor_id_back_image)
-                                : null,
-                            'label' => 'تحميل ظهر البطاقة الحالي',
-                        ])
-                        ->visible(
-                            fn($record, $get) =>
-                            $record &&
-                            $record->guarantor_id_back_image &&
-                            $get('installment_type') !== 'حالا'
-                        ),
-
-                    Forms\Components\FileUpload::make('guarantor_id_back_image')
-                        ->label('بطاقة الضامن (الظهر)')
-                        ->directory('installments/guarantors')
-    ->orientImagesFromExif()
-    ->imageEditor()
-    ->imageEditorAspectRatios([
-        '3:4',
-        '4:5',
-    ])
-    ->maxSize(15360)
-    ->imageResizeTargetWidth('1600')
-    ->imageResizeMode('contain')
-    ->imageResizeUpscale(false)
-                        ->visibility('public')
-                        ->image()
-                        ->nullable()
-                        ->visible(fn($get) => $get('installment_type') !== 'حالا'),
-                ])
-                ->columns(3),
+                ]),
 
 // Dynamic Links: answers not tied to a column, and uploads the AI warned about
 Forms\Components\Section::make('بيانات إضافية من فورم التقديم')
@@ -2642,6 +2531,65 @@ Tables\Actions\Action::make('force_delete')
             ]);
     }
 
+
+    /** Legacy single-guarantor column => its key inside a repeater row. */
+    private const GUARANTOR_COLUMNS = [
+        'guarantor_name' => 'name',
+        'guarantor_phone' => 'phone',
+        'guarantor_id_image' => 'guarantor_id_image',
+        'guarantor_id_back_image' => 'guarantor_id_back_image',
+    ];
+
+    /**
+     * The repeater's rows for a stored request. The bot and the website form write the single
+     * columns, so they win on the first row; on حالا the list is what staff edited, so it wins.
+     */
+    public static function guarantorRows(array $data): array
+    {
+        $rows = $data['guarantors'] ?? [];
+        $rows = is_string($rows) ? json_decode($rows, true) : $rows;
+        $rows = array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'));
+        $listWins = ($data['installment_type'] ?? null) === 'حالا';
+        $first = $rows[0] ?? [];
+
+        foreach (self::GUARANTOR_COLUMNS as $column => $key) {
+            if (filled($data[$column] ?? null) && (! $listWins || blank($first[$key] ?? null))) {
+                $first[$key] = $data[$column];
+            }
+        }
+
+        if ($first !== []) {
+            $rows[0] = $first;
+        }
+
+        return $rows;
+    }
+
+    /** Keeps the single-guarantor columns equal to the first row, for everything that reads them. */
+    public static function withGuarantorColumns(array $data): array
+    {
+        if (! array_key_exists('guarantors', $data)) {
+            return $data;
+        }
+
+        $rows = array_values(array_filter(
+            (array) $data['guarantors'],
+            fn ($row) => is_array($row) && array_filter($row, fn ($value) => filled($value)) !== [],
+        ));
+        $data['guarantors'] = $rows;
+
+        foreach (self::GUARANTOR_COLUMNS as $column => $key) {
+            $data[$column] = $rows[0][$key] ?? null;
+        }
+
+        if ($rows === []) {
+            $data['guarantor_national_id'] = null;
+            $data['guarantor_birthdate'] = null;
+            $data['guarantor_age_ok'] = false;
+        }
+
+        return $data;
+    }
 
     public static function getPages(): array
     {

@@ -145,6 +145,8 @@ class InstallmentRequest extends Model
     'pension_amount',
     'pension_statement_file',
 
+    'utility_receipt_file',
+
     // 🔹 صاحب نشاط
     'commercial_reg_file',
     'commercial_reg_expiry',
