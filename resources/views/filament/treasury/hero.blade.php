@@ -37,7 +37,7 @@
         <p class="mg-tr-label">{{ $label }}</p>
         <p class="mg-tr-balance"><bdi dir="ltr" data-count="{{ $sum['balance'] }}">{{ Treasury::money($sum['balance']) }}</bdi> <small>ج</small></p>
         <dl class="mg-tr-sum">
-            <div class="in"><dt>دخل</dt><dd><bdi dir="ltr">{{ Treasury::money($sum['income']) }}</bdi></dd><span>{{ $sum['sales'] }} بيعة</span></div>
+            <div class="in"><dt>دخل</dt><dd><bdi dir="ltr">{{ Treasury::money($sum['income']) }}</bdi></dd><span>{{ $sum['sales'] }} بيعة@if ($sum['deposits'] > 0) · إيداع <bdi dir="ltr">{{ Treasury::money($sum['deposits']) }}</bdi>@endif</span></div>
             <i aria-hidden="true">−</i>
             <div class="out"><dt>صرف</dt><dd><bdi dir="ltr">{{ Treasury::money($sum['expenses']) }}</bdi></dd><span>{{ $sum['items'] }} بند</span></div>
             <div class="due"><dt>لسه عند العملاء</dt><dd><bdi dir="ltr">{{ Treasury::money($sum['remaining']) }}</bdi></dd><span>مش محسوب في الرصيد</span></div>

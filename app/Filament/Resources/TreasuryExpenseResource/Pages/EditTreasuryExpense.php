@@ -16,7 +16,7 @@ class EditTreasuryExpense extends EditRecord
     {
         $record = $this->getRecord();
 
-        return trim('صرف '.$record->warehouse?->name).' يوم '.$record->expense_date?->format('d/m/Y');
+        return trim('خزنة '.$record->warehouse?->name).' يوم '.$record->expense_date?->format('d/m/Y');
     }
 
     protected function mutateFormDataBeforeSave(array $data): array
@@ -39,7 +39,7 @@ class EditTreasuryExpense extends EditRecord
 
     protected function getSaveFormAction(): Actions\Action
     {
-        return parent::getSaveFormAction()->label('حفظ الصرف');
+        return parent::getSaveFormAction()->label('حفظ');
     }
 
     protected function getCancelFormAction(): Actions\Action

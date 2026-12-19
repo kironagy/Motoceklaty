@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\TreasuryExpenseResource;
 use App\Filament\Resources\TreasuryExpenseResource\Pages\{EditTreasuryExpense, ListTreasuryExpenses, ViewTreasuryExpense};
-use App\Models\{Inventory, Letter, Product, Staff, TreasuryExpense, Warehouse};
+use App\Models\{EmployeeAdvanceRequest, Inventory, Letter, Product, Staff, TreasuryExpense, Warehouse};
 use App\Support\Treasury;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -48,7 +48,7 @@ class TreasuryPagesTest extends TestCase
     {
         $december = Treasury::totals([$this->a->id, $this->b->id], Treasury::parseMonth('2026-12'));
 
-        $this->assertEquals(['income' => 55000.0, 'remaining' => 300.0, 'sales' => 2, 'expenses' => 2050.5, 'items' => 2, 'balance' => 52949.5], $december[$this->a->id]);
+        $this->assertEquals(['income' => 55000.0, 'deposits' => 0.0, 'remaining' => 300.0, 'sales' => 2, 'expenses' => 2050.5, 'items' => 2, 'balance' => 52949.5], $december[$this->a->id]);
         $this->assertEquals(-700.0, $december[$this->b->id]['balance']);
         $this->assertEquals(-1000.0, Treasury::totals([$this->a->id], Treasury::parseMonth('2026-11'))[$this->a->id]['balance']);
         $this->assertSame(['2026-12', '2026-11'], Treasury::months([$this->a->id])->map->format('Y-m')->all());
@@ -88,7 +88,7 @@ class TreasuryPagesTest extends TestCase
             'permissions' => ['TreasuryExpenseResource' => ['view', 'show']]]);
         $this->actingAs($staff, 'filament');
 
-        Livewire::test(ListTreasuryExpenses::class)->assertSee('Showroom A')->assertDontSee('Showroom B')->assertDontSee('صرف النهارده')
+        Livewire::test(ListTreasuryExpenses::class)->assertSee('Showroom A')->assertDontSee('Showroom B')->assertDontSee('صرف / إيداع')
             ->call('openToday', $this->a->id)->assertForbidden();
         Livewire::test(ListTreasuryExpenses::class)->call('openToday', $this->b->id)->assertForbidden();
 
@@ -103,6 +103,51 @@ class TreasuryPagesTest extends TestCase
         $editor->set("data.items.{$key}.amount", 2500)->call('save')->assertHasNoFormErrors();
 
         $this->assertEquals(2550.5, $this->december->fresh()->total_amount);
+    }
+
+    public function test_a_deposit_is_income(): void
+    {
+        $this->december->deposits()->create(['title' => 'Owner top up', 'amount' => 1000, 'created_by' => $this->owner->id]);
+
+        $totals = Treasury::totals([$this->a->id], Treasury::parseMonth('2026-12'))[$this->a->id];
+        $this->assertEquals([56000.0, 1000.0, 53949.5], [$totals['income'], $totals['deposits'], $totals['balance']]);
+
+        Livewire::test(ViewTreasuryExpense::class, ['record' => $this->december->id])
+            ->assertSee('Owner top up')->assertSee('53,949.50')->assertSee('الليمت المسحوب')
+            ->assertSee('print-sale', false);
+    }
+
+    public function test_an_advance_follows_its_item_into_the_salary(): void
+    {
+        $clerk = Staff::create(['name' => 'Clerk', 'email' => 'c@x.test', 'password' => 'secret', 'is_showroom_employee' => true]);
+        $item = $this->december->items()->create(['category' => 'advance', 'employee_id' => $clerk->id, 'amount' => 500, 'created_by' => $this->owner->id]);
+
+        $this->assertSame('سلف - Clerk', $item->expense_item);
+        $advance = EmployeeAdvanceRequest::sole();
+        $this->assertEquals([$clerk->id, 500, 'approved', '2026-12-05'], [$advance->staff_id, $advance->amount, $advance->status, $advance->request_date->toDateString()]);
+
+        $item->update(['amount' => 800]);
+        $this->december->update(['expense_date' => '2026-11-05']);
+        $this->assertEquals([800, '2026-11-05'], [$advance->fresh()->amount, $advance->fresh()->request_date->toDateString()]);
+
+        $item->update(['category' => 'parts']);
+        $this->assertSame(0, EmployeeAdvanceRequest::count());
+
+        $item->update(['category' => 'advance', 'employee_id' => $clerk->id]);
+        $this->december->delete();
+        $this->assertSame(0, EmployeeAdvanceRequest::count());
+    }
+
+    public function test_the_page_adds_a_category_item_and_a_deposit(): void
+    {
+        Livewire::test(EditTreasuryExpense::class, ['record' => $this->december->id])
+            ->set('data.items.new', ['category' => 'transport', 'amount' => 100, 'created_by' => $this->owner->id])
+            ->set('data.deposits.new', ['title' => 'Top up', 'amount' => 300, 'created_by' => $this->owner->id])
+            ->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame('نقل', $this->december->items()->latest('id')->first()->expense_item);
+        $this->assertSame('Top up', $this->december->deposits()->sole()->title);
+        $this->assertEquals(2150.5, $this->december->fresh()->total_amount);
     }
 
     private function letter(Warehouse $warehouse, string $customer, array $money, string $at = '2026-12-03 10:00:00'): void

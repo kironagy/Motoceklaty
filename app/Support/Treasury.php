@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Inventory;
 use App\Models\Letter;
+use App\Models\TreasuryDeposit;
 use App\Models\TreasuryExpense;
 use App\Models\TreasuryExpenseItem;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,8 +13,8 @@ use Illuminate\Support\Collection;
 
 /**
  * The showrooms' treasury figures, one month at a time.
- * Income is what the letters paid in (a cash sale also pays its admin fees); the balance is
- * income minus the expenses of the same month.
+ * Income is what the letters paid in (a cash sale also pays its admin fees) plus the deposits; the
+ * balance is income minus the expenses of the same month.
  */
 class Treasury
 {
@@ -62,11 +63,18 @@ class Treasury
             ->whereBetween('expense_date', static::dates($month));
     }
 
+    public static function deposits(int $warehouseId, Carbon $month): Builder
+    {
+        return TreasuryDeposit::query()->whereHas('treasuryExpense', fn ($query) => $query
+            ->where('warehouse_id', $warehouseId)
+            ->whereBetween('expense_date', static::dates($month)));
+    }
+
     /**
-     * The month's totals of every given showroom, in three queries however many there are.
+     * The month's totals of every given showroom, in four queries however many there are.
      *
      * @param  iterable<int>  $warehouseIds
-     * @return Collection<int, array{income: float, remaining: float, sales: int, expenses: float, items: int, balance: float}>
+     * @return Collection<int, array{income: float, deposits: float, remaining: float, sales: int, expenses: float, items: int, balance: float}>
      */
     public static function totals(iterable $warehouseIds, Carbon $month): Collection
     {
@@ -95,12 +103,22 @@ class Treasury
             ->selectRaw('treasury_expenses.warehouse_id as wid, COUNT(*) as total')
             ->toBase()->pluck('total', 'wid');
 
-        return $ids->mapWithKeys(function (int $id) use ($letters, $expenses, $items) {
-            $income = (float) ($letters[$id]->income ?? 0);
+        $deposits = TreasuryDeposit::query()
+            ->join('treasury_expenses', 'treasury_expenses.id', '=', 'treasury_deposits.treasury_expense_id')
+            ->whereIn('treasury_expenses.warehouse_id', $ids)
+            ->whereBetween('treasury_expenses.expense_date', static::dates($month))
+            ->groupBy('treasury_expenses.warehouse_id')
+            ->selectRaw('treasury_expenses.warehouse_id as wid, SUM(treasury_deposits.amount) as total')
+            ->toBase()->pluck('total', 'wid');
+
+        return $ids->mapWithKeys(function (int $id) use ($letters, $expenses, $items, $deposits) {
+            $deposited = (float) ($deposits[$id] ?? 0);
+            $income = (float) ($letters[$id]->income ?? 0) + $deposited;
             $spent = (float) ($expenses[$id] ?? 0);
 
             return [$id => [
                 'income' => $income,
+                'deposits' => $deposited,
                 'remaining' => (float) ($letters[$id]->remaining ?? 0),
                 'sales' => (int) ($letters[$id]->sales ?? 0),
                 'expenses' => $spent,

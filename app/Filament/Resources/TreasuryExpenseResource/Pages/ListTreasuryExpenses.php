@@ -74,6 +74,7 @@ class ListTreasuryExpenses extends ListRecords
             'quiet' => $quiet->values(),
             'sum' => [
                 'income' => $cards->sum('income'),
+                'deposits' => $cards->sum('deposits'),
                 'expenses' => $cards->sum('expenses'),
                 'remaining' => $cards->sum('remaining'),
                 'sales' => $cards->sum('sales'),

@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\TreasuryExpenseResource\Pages;
 use App\Models\TreasuryExpense;
+use App\Models\TreasuryExpenseItem;
 use App\Models\Staff;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -133,74 +134,129 @@ class TreasuryExpenseResource extends Resource
                 ->columns(2)
                 ->columnSpanFull(),
 
-            Forms\Components\Repeater::make('items')
-                ->relationship()
-                ->label('بنود الصرف')
-                ->schema([
-                    Forms\Components\Hidden::make('created_by')
-                        ->default(fn () => Auth::id())
-                        ->dehydrated(true),
+            static::entries('items', 'بنود الصرف', 'إضافة بند صرف', [
+                Forms\Components\Select::make('category')
+                    ->label('نوع الصرف')
+                    ->options(TreasuryExpenseItem::CATEGORIES)
+                    ->placeholder('اختار النوع الأول')
+                    // items written before the categories open as «أخرى» with their text
+                    ->afterStateHydrated(function (Forms\Components\Select $component, $state, $record) {
+                        if (blank($state) && $record) {
+                            $component->state('other');
+                        }
+                    })
+                    ->native(false)
+                    ->live()
+                    ->required()
+                    ->disabled(fn ($record) => ! static::canCurrentUserControlItem($record))
+                    ->dehydrated(true),
 
-                    Forms\Components\Placeholder::make('created_at_display')
-                        ->label('وقت إضافة البند')
-                        ->content(fn ($record) => $record?->created_at
-                            ? static::dateTimeFormat($record->created_at)
-                            : 'هيظهر بعد الحفظ')
-                        ->columnSpanFull(),
+                Forms\Components\Select::make('employee_id')
+                    ->label('الموظف (هتتخصم من مرتبه)')
+                    ->placeholder('اختار الموظف')
+                    ->options(fn () => Staff::query()->where('is_showroom_employee', true)->orderBy('name')->pluck('name', 'id'))
+                    ->searchable()
+                    ->native(false)
+                    ->required()
+                    ->visible(fn (Forms\Get $get) => $get('category') === 'advance')
+                    ->disabled(fn ($record) => ! static::canCurrentUserControlItem($record))
+                    ->dehydrated(true),
 
-                    Forms\Components\Placeholder::make('locked_notice')
-                        ->label('')
-                        ->content(new HtmlString('
-                            <div style="background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.35);color:#ef4444;padding:10px 14px;border-radius:14px;font-weight:900;">
-                                لا يمكن تعديله أو حذفه إلا بواسطة الحاوي
-                            </div>
-                        '))
-                        ->visible(fn ($record) => static::isItemLockedForCurrentUser($record))
-                        ->columnSpanFull(),
+                Forms\Components\TextInput::make('expense_item')
+                    ->label('السبب')
+                    ->required()
+                    ->maxLength(255)
+                    ->visible(fn (Forms\Get $get) => $get('category') === 'other')
+                    ->disabled(fn ($record) => ! static::canCurrentUserControlItem($record))
+                    ->dehydrated(true),
 
-                    Forms\Components\TextInput::make('expense_item')
-                        ->label('بند الصرف')
-                        ->required()
-                        ->disabled(fn ($record) => ! static::canCurrentUserControlItem($record))
-                        ->dehydrated(true),
+                static::amountInput()->visible(fn (Forms\Get $get) => filled($get('category'))),
+            ])->itemLabel(fn (array $state): string => (($state['category'] ?? null) === 'other' ? ($state['expense_item'] ?? null) : (TreasuryExpenseItem::CATEGORIES[$state['category'] ?? ''] ?? null)) ?: 'بند جديد'),
 
-                    Forms\Components\TextInput::make('amount')
-                        ->label('المبلغ')
-                        ->numeric()
-                        ->prefix('ج')
-                        ->required()
-                        ->minValue(1)
-                        ->disabled(fn ($record) => ! static::canCurrentUserControlItem($record))
-                        ->dehydrated(true),
-                ])
-                ->columns(2)
-                ->defaultItems(0)
-                ->reorderable(false)
-                ->collapsible()
-                ->cloneable(false)
-                ->itemLabel(fn (array $state): ?string => ($state['expense_item'] ?? null) ?: 'بند جديد')
-                ->addActionLabel('إضافة بند')
-                ->deleteAction(
-                    fn (Action $action) => $action
-                        ->requiresConfirmation()
-                        ->hidden(function (array $arguments, Forms\Components\Repeater $component): bool {
-                            $itemKey = $arguments['item'] ?? null;
+            static::entries('deposits', 'الإيداع (بيتحسب دخل)', 'إضافة إيداع', [
+                Forms\Components\TextInput::make('title')
+                    ->label('بند الإيداع')
+                    ->required()
+                    ->maxLength(255)
+                    ->disabled(fn ($record) => ! static::canCurrentUserControlItem($record))
+                    ->dehydrated(true),
 
-                            if (! $itemKey) {
-                                return false;
-                            }
-
-                            try {
-                                $state = $component->getItemState($itemKey);
-                            } catch (\Throwable $e) {
-                                return false;
-                            }
-
-                            return ! static::canCurrentUserControlItem($state);
-                        })
-                )
-                ->columnSpanFull(),
+                static::amountInput(),
+            ])->itemLabel(fn (array $state): string => ($state['title'] ?? null) ?: 'إيداع جديد'),
         ]);
+    }
+
+    private static function amountInput(): Forms\Components\TextInput
+    {
+        return Forms\Components\TextInput::make('amount')
+            ->label('المبلغ')
+            ->numeric()
+            ->prefix('ج')
+            ->required()
+            ->minValue(1)
+            ->disabled(fn ($record) => ! static::canCurrentUserControlItem($record))
+            ->dehydrated(true);
+    }
+
+    /** A day's list of money lines (spending or deposits), each one locked to who may change it. */
+    private static function entries(string $name, string $label, string $addLabel, array $fields): Forms\Components\Repeater
+    {
+        return Forms\Components\Repeater::make($name)
+            ->relationship()
+            ->label($label)
+            ->schema([
+                Forms\Components\Hidden::make('created_by')
+                    ->default(fn () => Auth::id())
+                    ->dehydrated(true),
+
+                Forms\Components\Placeholder::make('created_at_display')
+                    ->label('وقت إضافة البند')
+                    ->content(fn ($record) => $record?->created_at
+                        ? static::dateTimeFormat($record->created_at)
+                        : 'هيظهر بعد الحفظ')
+                    ->columnSpanFull(),
+
+                Forms\Components\Placeholder::make('locked_notice')
+                    ->label('')
+                    ->content(new HtmlString('
+                        <div style="background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.35);color:#ef4444;padding:10px 14px;border-radius:14px;font-weight:900;">
+                            لا يمكن تعديله أو حذفه إلا بواسطة الحاوي
+                        </div>
+                    '))
+                    ->visible(fn ($record) => static::isItemLockedForCurrentUser($record))
+                    ->columnSpanFull(),
+
+                ...$fields,
+            ])
+            ->columns(2)
+            ->defaultItems(0)
+            ->reorderable(false)
+            ->collapsible()
+            ->cloneable(false)
+            ->addActionLabel($addLabel)
+            ->deleteAction(
+                fn (Action $action) => $action
+                    ->requiresConfirmation()
+                    ->hidden(function (array $arguments, Forms\Components\Repeater $component): bool {
+                        $itemKey = $arguments['item'] ?? null;
+
+                        if (! $itemKey) {
+                            return false;
+                        }
+
+                        try {
+                            $state = $component->getItemState($itemKey);
+                        } catch (\Throwable $e) {
+                            return false;
+                        }
+
+                        // the state holds no creator for a locked line, the saved row does
+                        $saved = $component->getCachedExistingRecords()->get($itemKey);
+
+                        return ! static::canCurrentUserControlItem($saved ?? $state);
+                    })
+            )
+            ->columnSpanFull();
     }
 
     /** The showrooms this user follows => the id of each one's latest record (the pages open through it). */
@@ -247,7 +303,7 @@ class TreasuryExpenseResource extends Resource
             $data['warehouse_id'] = $user?->warehouse_id;
         }
 
-        unset($data['items']);
+        unset($data['items'], $data['deposits']);
 
         return $data;
     }

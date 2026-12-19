@@ -50,14 +50,14 @@
                 <header class="mg-tr-bar">
                     <div class="mg-tr-tabs" role="tablist">
                         <button type="button" role="tab" id="mg-tr-tab-out" aria-controls="mg-tr-out" x-on:click="tab = 'out'" x-bind:aria-selected="tab === 'out'" aria-selected="true">الصرف <b>{{ $itemsCount }}</b></button>
-                        <button type="button" role="tab" id="mg-tr-tab-in" aria-controls="mg-tr-in" x-on:click="tab = 'in'" x-bind:aria-selected="tab === 'in'" aria-selected="false">الدخل <b>{{ $letters->count() }}</b></button>
+                        <button type="button" role="tab" id="mg-tr-tab-in" aria-controls="mg-tr-in" x-on:click="tab = 'in'" x-bind:aria-selected="tab === 'in'" aria-selected="false">الدخل <b>{{ $letters->count() + $deposits->count() }}</b></button>
                     </div>
                     <label class="mg-tr-search">
                         <x-heroicon-m-magnifying-glass />
-                        <input type="search" x-model="q" placeholder="دوّر باسم البند أو العميل أو المكنة" aria-label="بحث في الصرف والدخل">
+                        <input type="search" x-model="q" placeholder="دوّر باسم البند أو الإيداع أو العميل أو المكنة" aria-label="بحث في الصرف والدخل">
                     </label>
                     @if ($canEdit && $record->warehouse_id)
-                        <button type="button" class="mg-tr-add" wire:click="openToday" wire:loading.attr="disabled"><x-heroicon-m-plus /> صرف النهارده</button>
+                        <button type="button" class="mg-tr-add" wire:click="openToday" wire:loading.attr="disabled"><x-heroicon-m-plus /> صرف / إيداع</button>
                     @endif
                 </header>
 

@@ -36,7 +36,7 @@
                                 <span>لسه عند العملاء <b><bdi dir="ltr">{{ Treasury::money($card['remaining']) }}</bdi> ج</b></span>
                                 @if ($canEdit)
                                     <button type="button" class="mg-tr-add" wire:click="openToday({{ $card['id'] }})" wire:loading.attr="disabled">
-                                        <x-heroicon-m-plus /> صرف النهارده
+                                        <x-heroicon-m-plus /> صرف / إيداع
                                     </button>
                                 @endif
                             </footer>
@@ -53,7 +53,7 @@
                             <li wire:key="quiet-{{ $card['id'] }}">
                                 <a href="{{ $card['url'] }}">{{ $card['name'] }}</a>
                                 @if ($canEdit)
-                                    <button type="button" wire:click="openToday({{ $card['id'] }})" wire:loading.attr="disabled" aria-label="صرف النهارده في {{ $card['name'] }}" title="صرف النهارده"><x-heroicon-m-plus /></button>
+                                    <button type="button" wire:click="openToday({{ $card['id'] }})" wire:loading.attr="disabled" aria-label="صرف / إيداع النهارده في {{ $card['name'] }}" title="صرف / إيداع النهارده"><x-heroicon-m-plus /></button>
                                 @endif
                             </li>
                         @endforeach

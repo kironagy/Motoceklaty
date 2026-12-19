@@ -30,6 +30,27 @@ class TreasuryExpense extends Model
         'total_amount' => 'decimal:2',
     ];
 
+    protected static function booted(): void
+    {
+        // through the models, so an item's advance goes with it
+        static::deleting(function (self $expense) {
+            $expense->items->each->delete();
+            $expense->deposits->each->delete();
+        });
+
+        static::updated(function (self $expense) {
+            if ($expense->wasChanged('expense_date')) {
+                EmployeeAdvanceRequest::whereKey($expense->items()->whereNotNull('advance_request_id')->pluck('advance_request_id'))
+                    ->update(['request_date' => $expense->expense_date->toDateString()]);
+            }
+        });
+    }
+
+    public function deposits(): HasMany
+    {
+        return $this->hasMany(TreasuryDeposit::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(TreasuryExpenseItem::class);

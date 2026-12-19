@@ -55,6 +55,11 @@ class ViewTreasuryExpense extends ViewRecord
             ->orderByDesc('expense_date')->orderByDesc('id')
             ->get();
 
+        $deposits = Treasury::deposits($warehouseId, $month)
+            ->with(['treasuryExpense', 'creator'])
+            ->latest()->latest('id')
+            ->get();
+
         $letters = Treasury::letters($warehouseId, $month)
             ->with('inventory.product')
             ->latest()
@@ -67,22 +72,26 @@ class ViewTreasuryExpense extends ViewRecord
             'total' => Treasury::totals([$warehouseId], $month)[$warehouseId],
             'expenses' => $expenses,
             'letters' => $letters,
-            'days' => $this->days($month, $expenses, $letters),
+            'deposits' => $deposits,
+            'days' => $this->days($month, $expenses, $letters, $deposits),
             'canEdit' => TreasuryExpenseResource::canEdit(new TreasuryExpense),
             'canReturn' => Access::full(LetterResource::class),
+            'canOpenSale' => Access::allows(LetterResource::class, 'view'),
         ];
     }
 
     /** @return Collection<int, array{date: Carbon, income: float, expenses: float}> every day of the month, for the chart */
-    private function days(Carbon $month, Collection $expenses, Collection $letters): Collection
+    private function days(Carbon $month, Collection $expenses, Collection $letters, Collection $deposits): Collection
     {
         $spent = $expenses->groupBy(fn ($expense) => $expense->expense_date->day)->map->sum('total_amount');
         $earned = $letters->groupBy(fn ($letter) => $letter->created_at->day)
             ->map(fn ($day) => $day->sum(fn ($letter) => Treasury::letterIncome($letter)));
 
+        $deposited = $deposits->groupBy(fn ($deposit) => $deposit->treasuryExpense->expense_date->day)->map->sum('amount');
+
         return collect(range(1, $month->daysInMonth))->map(fn (int $day) => [
             'date' => $month->copy()->day($day),
-            'income' => (float) ($earned[$day] ?? 0),
+            'income' => (float) ($earned[$day] ?? 0) + (float) ($deposited[$day] ?? 0),
             'expenses' => (float) ($spent[$day] ?? 0),
         ]);
     }

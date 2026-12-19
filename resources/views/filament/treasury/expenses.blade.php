@@ -10,7 +10,8 @@
     $allItems = $expenses->flatMap(fn ($expense) => $expense->items);
     $spent = (float) $allItems->sum('amount');
     $top = $allItems
-        ->groupBy(fn ($item) => trim((string) $item->expense_item))
+        // by category; what was typed by hand («أخرى» and older items) goes by its text
+        ->groupBy(fn ($item) => $item->category && $item->category !== 'other' ? \App\Models\TreasuryExpenseItem::CATEGORIES[$item->category] ?? $item->category : trim((string) $item->expense_item))
         ->map(fn ($group, $name) => ['name' => $name, 'sum' => (float) $group->sum('amount'), 'count' => $group->count()])
         ->filter(fn ($row) => $row['name'] !== '' && $row['sum'] > 0)
         ->sortByDesc('sum')

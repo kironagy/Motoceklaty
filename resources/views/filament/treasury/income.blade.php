@@ -11,22 +11,25 @@
     [$cashSales, $installmentSales] = $letters->partition($isCash);
     $cashIn = $sumOf($cashSales);
     $installmentIn = $sumOf($installmentSales);
+    $deposited = (float) $deposits->sum('amount');
     $dueSales = $letters->filter(fn ($letter) => (float) $letter->remaining > 0);
 
     $filters = [
-        ['all', 'الكل', $letters->count(), $cashIn + $installmentIn],
+        ['all', 'الكل', $letters->count() + $deposits->count(), $cashIn + $installmentIn + $deposited],
         ['cash', 'كاش', $cashSales->count(), $cashIn],
         ['installment', 'قسط', $installmentSales->count(), $installmentIn],
+        ['deposit', 'إيداع', $deposits->count(), $deposited],
         ['due', 'عليهم باقي', $dueSales->count(), $dueSales->sum('remaining')],
     ];
 @endphp
 
-@if ($letters->isNotEmpty())
+@if ($letters->isNotEmpty() || $deposits->isNotEmpty())
     <div class="mg-tr-split">
-        @if ($cashIn + $installmentIn > 0)
+        @if ($cashIn + $installmentIn + $deposited > 0)
             <div class="mg-tr-split-bar" aria-hidden="true">
                 @if ($cashIn > 0)<i class="cash" style="flex-grow: {{ $cashIn }}"></i>@endif
                 @if ($installmentIn > 0)<i class="installment" style="flex-grow: {{ $installmentIn }}"></i>@endif
+                @if ($deposited > 0)<i class="deposit" style="flex-grow: {{ $deposited }}"></i>@endif
             </div>
         @endif
         <div class="mg-tr-kinds" role="group" aria-label="تصفية الدخل">
@@ -54,6 +57,9 @@
             data-text="{{ mb_strtolower($letter->customer_name.' '.$machine) }}" data-kind="{{ $cash ? 'cash' : 'installment' }}" data-due="{{ $remaining > 0 ? 1 : 0 }}"
             x-show="sale($el)" style="--i: {{ min($loop->index, 12) }}">
             <div class="face">
+                @if ($canOpenSale)
+                    <a class="open" href="{{ route('letters.print-sale', $letter) }}" aria-label="مبايعة {{ $letter->customer_name }}" title="افتح المبايعة"></a>
+                @endif
                 <header><em>{{ $cash ? 'كاش' : 'قسط' }}</em><span>{{ $machine }}</span></header>
                 <h4>{{ $letter->customer_name ?: '-' }}</h4>
                 @if ($income > 0)
@@ -67,8 +73,13 @@
                         <span>باقي <b><bdi dir="ltr">{{ Treasury::money($remaining) }}</bdi> ج</b></span>
                     </div>
                 @endif
-                @if ($fees > 0)
-                    <p class="fees">{{ $cash ? 'منهم' : 'غير' }} <bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج إدارية{{ $cash ? '' : ' مش محسوبة في الخزنة' }}</p>
+                @if (! $cash)
+                    <dl class="deal">
+                        <div><dt>الليمت المسحوب</dt><dd><bdi dir="ltr">{{ Treasury::money($letter->limit) }}</bdi> ج</dd></div>
+                        <div><dt>مصاريف إدارية <small>(مش في الخزنة)</small></dt><dd><bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج</dd></div>
+                    </dl>
+                @elseif ($fees > 0)
+                    <p class="fees">منهم <bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج إدارية</p>
                 @endif
             </div>
             <div class="stub">
@@ -85,9 +96,30 @@
             </div>
         </article>
     @endforeach
+
+    @foreach ($deposits as $deposit)
+        @php
+            $day = $deposit->treasuryExpense->expense_date;
+            $by = $deposit->creator?->name ?? '-';
+        @endphp
+        <article class="mg-tr-ticket deposit" wire:key="deposit-{{ $deposit->id }}" data-text="{{ mb_strtolower($deposit->title.' '.$by) }}"
+            data-kind="deposit" data-due="0" x-show="sale($el)" style="--i: {{ min($loop->index, 12) }}">
+            <div class="face">
+                @if ($canEdit)
+                    <a class="open" href="{{ \App\Filament\Resources\TreasuryExpenseResource::getUrl('edit', ['record' => $deposit->treasury_expense_id]) }}" aria-label="تعديل إيداع {{ $deposit->title }}" title="تعديل"></a>
+                @endif
+                <header><em>إيداع</em><span>{{ $by }}</span></header>
+                <h4>{{ $deposit->title }}</h4>
+                <p class="amount"><bdi dir="ltr">{{ Treasury::money($deposit->amount) }}</bdi> <small>ج</small></p>
+            </div>
+            <div class="stub">
+                <time datetime="{{ $day->toDateString() }}"><b>{{ $day->day }}</b>{{ $day->copy()->locale('ar')->monthName }}</time>
+            </div>
+        </article>
+    @endforeach
 </div>
 
-@if ($letters->isEmpty())
+@if ($letters->isEmpty() && $deposits->isEmpty())
     <p class="mg-tr-empty">مفيش دخل في {{ Treasury::monthLabel($current) }}.</p>
 @else
     <p class="mg-tr-empty" x-show="noSale($el.parentElement)" x-cloak>مفيش بيعة بالشكل ده في الشهر. امسح البحث أو اختار «الكل».</p>

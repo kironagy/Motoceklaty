@@ -360,7 +360,7 @@
 .mg-tr-split-bar .cash { background: var(--cash); }
 .mg-tr-split-bar .installment { background: var(--inst); }
 
-.mg-tr-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mg-tr-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .mg-tr-kinds button { display: grid; justify-items: start; gap: 2px; padding: 10px 16px; border-radius: 16px; text-align: start; background: var(--mg-surface-2); box-shadow: inset 0 0 0 1px var(--mg-border); transition: background .2s, box-shadow .2s, transform .25s var(--mg-ease); }
 .mg-tr-kinds button:not(:disabled):hover { transform: translateY(-2px); background: var(--mg-surface-hover); }
 .mg-tr-kinds button:disabled { opacity: .45; }
@@ -438,6 +438,18 @@
 .mg-tr-ticket form button { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 10px; border-radius: 10px; font-size: 12.5px; font-weight: 600; color: var(--mg-text-2); transition: background .2s, color .2s; }
 .mg-tr-ticket form button:is(:hover, :focus-visible) { color: #fff; background: #be123c; }
 .mg-tr-ticket form svg { width: 15px; height: 15px; }
+
+/* deposits, and what an installment sale took */
+.mg-tr-split-bar .deposit { background: #2563eb; }
+.mg-tr-kinds .deposit { --k: #2563eb; }
+.mg-tr-ticket.deposit { --t: #2563eb; }
+.mg-tr-ticket.deposit em { background: #1d4ed8; }
+.mg-tr-ticket .face { position: relative; }
+.mg-tr-ticket .face > a.open { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.mg-tr-ticket .face > a.open:focus-visible { outline: 2px solid var(--mg-brand); outline-offset: -3px; }
+.mg-tr-ticket .deal { display: grid; gap: 2px; margin-top: 6px !important; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--t) 50%, transparent); }
+.mg-tr-ticket .deal div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--mg-text-2); }
+.mg-tr-ticket .deal dd { font-weight: 800; white-space: nowrap; color: var(--mg-text); }
 
 /* the stub tears away under the mouse */
 @media (hover: hover) {
