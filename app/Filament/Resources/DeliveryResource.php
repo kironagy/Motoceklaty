@@ -1837,6 +1837,11 @@ Forms\Components\Section::make('الملاحظات')
                             ]))
                             ->default('new_request')
                             ->live()
+                            // the choices change after a save; without a new element the browser keeps the old
+                            // position selected and shows «الطلب ملغي» although «انتظار» was saved
+                            ->extraInputAttributes(fn (Forms\Components\Select $component) => [
+                                'wire:key' => 'status-'.implode('-', array_keys($component->getOptions())),
+                            ])
                             ->helperText(fn ($record) => $record?->isBotIntakeHold() ? 'طلب بوت جديد: راجعه، ولما يبقى تمام خلّيه «انتظار».' : null)
                             ->disabled(fn ($record) => ! $isAdmin && ! $release($record) && ! $sales($record))
                             ->dehydrated(fn ($record) => $isAdmin || $release($record) || $sales($record)),
