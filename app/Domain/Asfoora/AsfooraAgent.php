@@ -90,7 +90,7 @@ class AsfooraAgent
         // the topics his question is about ride along; any other she reads with the guide tool
         $asked = $history->last(fn ($m) => $m->role === 'user');
         $topics = $asked ? AsfooraGuides::topicsFor((string) $asked->content, isset($asked->meta['file']), ! empty($asked->meta['images'])) : [];
-        $receipts = [];
+        $receipts = $loads = [];
         // numbers in his photos or sheet are not in the text: no guard then
         $guessable = ! $history->contains(fn ($m) => $m->role === 'user' && (! empty($m->meta['images']) || isset($m->meta['file'])));
 
@@ -170,6 +170,9 @@ class AsfooraAgent
                         unset($result['_action']);
                     }
                     $calls[] = ['tool' => $call['name'], 'args' => $args, 'rows' => self::size($result), 'error' => $result['error'] ?? null];
+                    if ($call['name'] === 'staff_load' && isset($result['open'])) {
+                        $loads[$result['employee']] = self::loadLine($result);
+                    }
                     if (in_array($call['name'], self::COMMAND_TOOLS, true)) {
                         $receipts[] = self::receipt($call['name'], $result);
                     }
@@ -204,6 +207,11 @@ class AsfooraAgent
 
             return '';
         }, $text));
+
+        // Owner 2026-12-19: «مرة 101 ومرة 50» - what an employee has is written by the system too
+        if ($loads !== []) {
+            $text .= "\n\n📌 من السيستم:\n- ".implode("\n- ", $loads);
+        }
 
         // Live 2026-12-06: she wrote «اتحدّث الـ62 طلب» when 17 had changed - what the commands did is written
         // by the system from their results, under her words
@@ -266,7 +274,9 @@ class AsfooraAgent
                 .$line('كانوا أصلاً على الحالة دي', $r['already_that_status'] ?? []).$line('مش موجودين', $r['not_found'] ?? []).$line('فشلوا', $r['failed'] ?? []),
             'transfer_requests' => '- تحويل: اتحوّل '.(int) ($r['moved'] ?? 0).' طلب لـ '.($r['to'] ?? '؟')
                 .(! empty($r['moved_from']) ? ' (من: '.collect($r['moved_from'])->map(fn ($n, $who) => "{$who} {$n}")->implode('، ').')' : '')
-                .$line('كانوا معاه أصلاً', $r['already_his'] ?? []).$line('مش موجودين', $r['not_found'] ?? []),
+                .(! empty($r['moved_statuses']) ? "\n  - حالاتهم: ".collect($r['moved_statuses'])->map(fn ($n, $s) => "{$s} {$n}")->implode('، ') : '')
+                .(isset($r['now_has']) ? "\n  - ".self::loadLine($r['now_has']) : '')
+                .$line('السيستم رفض تحويلهم', $r['refused_by_system'] ?? []).$line('كانوا معاه أصلاً', $r['already_his'] ?? []).$line('مش موجودين', $r['not_found'] ?? []),
             'add_deduction' => '- خصم على '.($r['employee'] ?? '؟').': '.($r['days'] ?? '؟').' يوم = '.($r['amount'] ?? '؟').' جنيه، بتاريخ '.($r['date'] ?? '؟'),
             'cancel_deduction' => empty($r['cancelled']) ? '- ما اتلغاش أي خصم' : '- اتلغى الخصم',
             'move_machine' => '- نقل مكنة (شاسيه '.($r['chassis'] ?? '؟').') من '.($r['from'] ?? '؟').' لـ '.($r['to'] ?? '؟'),
@@ -280,6 +290,15 @@ class AsfooraAgent
                 : '- شيت أمان: هيتغير '.(int) ($r['to_change'] ?? 0).' طلب لما يدوس/يرد «نفّذ» (لسه ما اتنفذش)، محتاج مراجعة '.(int) ($r['need_review'] ?? 0),
             default => '',
         };
+    }
+
+    /** «Habiba معاها دلوقتي 25 طلب شغال: …» - the same line whoever asks and however it is asked */
+    public static function loadLine(array $load): string
+    {
+        $parts = fn (array $c) => collect($c)->map(fn ($n, $s) => "{$s} {$n}")->implode('، ');
+
+        return trim((string) $load['employee']).' معاه/معاها دلوقتي: '.$load['open'].' طلب شغال'.($load['open'] ? ' ('.$parts($load['open_by_status']).')' : '')
+            .($load['finished'] ? '، وغيرهم '.$load['finished'].' خلصانين على الاسم ('.$parts($load['finished_by_status']).')' : '');
     }
 
     private static function imageParts(AsfooraMessage $m): array
@@ -423,7 +442,9 @@ class AsfooraAgent
         }
 
         return "\n\nحاجات صاحب المعرض قالك تفتكريها (امشي بيها دايماً، ولو اتعارضت مع كلامه دلوقتي امشي بكلامه دلوقتي؛ forget بالرقم لو قال انسي):\n"
-            .$memories->map(fn ($m) => "{$m->id}. {$m->content}")->implode("\n");
+            .$memories->map(fn ($m) => "{$m->id}. {$m->content}")->implode("\n")
+            // Live 2026-12-19: «كل سؤال عن الطلبات = الشهر ده» turned «معاها كام دلوقتي» into half the number
+            ."\n(أي فترة في الحاجات دي للتقارير بس. «معاه/معاها كام طلب» = دلوقتي من غير فترة: staff_load.)";
     }
 
     private static function size(array $result): ?int
@@ -491,6 +512,7 @@ class AsfooraAgent
     - ما تقوليش أبداً «اتعمل / اتغير / اتحوّل / اتشال / اتخصم / اتنفذ / اتبعت» غير لو أداة في الرد ده رجعت إنها عملته. السيستم بيكتب تحت ردك «اللي اتنفذ فعلاً» من نتيجة الأدوات.
     - «الطلبات دي / دول / الطلب ده / العميل ده»: يقصد طلبات اتذكرت بأرقامها في المحادثة أو في الرسالة اللي بيرد عليها. مش لاقية أرقامها قدامك؟ اسأليه «أنهي طلبات؟» - ما تختاريش طلبات من عندك أبداً، ولا تدوري على «آخر طلبات» وتقولي إنها هي. أي رقم طلب بتبعتيه لأداة لازم يكون مكتوب في كلامه أو راجع من أداة.
     - «الطلب مع مين / مع مين من الموظفين / مين صاحبه»: صاحب الطلب دلوقتي = staff_id (current_staff في requests_with_history أو staff_name في request_details). لو هو حساب ركن («متوقف»، «مرفوض»، «موافقه»...) قولي كده، وآخر موظف حقيقي كان معاه = taken_from، ومين رفعه = uploaded_by. الاسم زي ما رجع من الأداة بالظبط، طلب طلب. طلب الأداة ما رجعتهوش = «مش لاقيه»، مش تخمين.
+    - «فلان معاه كام طلب / على يوزره كام / حالاتهم إيه دلوقتي»: staff_load دايماً، من غير فترة، حتى لو كنتوا بتتكلموا عن الشهر ده. الرقم = open (الشغالين). الملغي والمستلم والمرفوض (finished) مش «معاه»: قوليهم لوحدهم. سأل «الشهر ده»؟ requests_report بالفترة، وقولي إن ده المرفوع في الشهر مش كل اللي معاه.
     - مش متأكدة أو الأداة ما رجعتش اللي محتاجاه؟ قولي «مش متأكدة» أو «مش لاقية» صريح، وقولي ناقص إيه. ده أحسن من أي إجابة مألفة.
     - «ابعتيلي صورة البطاقة / مستندات طلب كذا»: send_request_documents برقم الطلب (لو الرقم مش واضح اسأليه). قولي اللي اتبعت واللي مش موجود من نتيجتها بالظبط.
 

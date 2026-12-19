@@ -66,6 +66,11 @@ class AsfooraTools
                 ]],
             ],
             [
+                'name' => 'staff_load',
+                'description' => 'How many requests an employee has NOW («حبيبة معاها كام طلب»، «على يوزرها كام»، «معاه إيه دلوقتي»): the open ones (still worked on) by status, apart from the finished ones (canceled, delivered, rejected) that stay on the name. The one source for this question - always the same numbers, no period.',
+                'parameters' => ['type' => 'object', 'properties' => ['staff' => ['type' => 'string', 'description' => 'The employee\'s number from the staff list.']], 'required' => ['staff']],
+            ],
+            [
                 'name' => 'list_requests',
                 'description' => 'Lists installment requests with filters: id, customer name and phones, status, employee, system, machine, reason (سبب) and notes, dates. Newest first, at most 200.',
                 'parameters' => ['type' => 'object', 'properties' => $filters + [
@@ -152,6 +157,7 @@ class AsfooraTools
                     'ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Request numbers.'],
                     'to_staff' => ['type' => 'string', 'description' => 'The employee named in THIS message: his name as in the staff list (e.g. «sama» when he wrote «لسما») or his number. Read it from this message every time - never reuse the employee of an earlier transfer.'],
                     'as_written' => ['type' => 'string', 'description' => 'The employee\'s name exactly as the owner wrote it in his message («سما», «حبيبه»). It is checked against his message.'],
+                    'from_as_written' => ['type' => 'string', 'description' => 'Only when he said to take them from an employee: that employee\'s name exactly as he wrote it. Without it, requests held by real employees are not moved - «20 طلب متوقف» without a name come from the parking account «متوقف».'],
                 ], 'required' => ['ids', 'to_staff', 'as_written']],
             ],
             [
@@ -357,6 +363,7 @@ class AsfooraTools
             return match ($name) {
                 'requests_report' => self::report($args),
                 'list_requests' => self::list($args),
+                'staff_load' => self::staffLoad($args),
                 'requests_with_history' => self::historySummary($args),
                 'make_report_files' => self::groups($args),
                 'read_sheet' => self::readSheet($args),
@@ -514,7 +521,43 @@ class AsfooraTools
                 'count' => (int) $r->total,
             ])->all();
 
-        return ['total' => array_sum(array_column($rows, 'count')), 'groups' => $rows];
+        $out = ['total' => array_sum(array_column($rows, 'count')), 'groups' => $rows];
+        $ids = self::staffIds($args['staff'] ?? null);
+        if ($ids !== null && count($ids) === 1 && empty($args['statuses'])) {
+            $out['staff_load_now'] = self::load($ids[0]) + ['note' => '«معاه كام طلب» is answered from staff_load_now (open), not from total: total counts canceled, delivered and rejected ones too.'];
+        }
+
+        return $out;
+    }
+
+    /** finished: nobody works on it any more, though it stays on the employee's name */
+    private const REJECTED = ['rejected', 'ticket', 'not_found', 'credit_rejected', 'iscore_rejected', 'criminal_rejected'];
+
+    private const FINISHED = ['canceled', 'delivered', 'delivered_elsewhere', ...self::REJECTED];
+
+    private static function staffLoad(array $args): array
+    {
+        $ids = self::staffIds($args['staff'] ?? null) ?? [];
+        if (count($ids) !== 1) {
+            throw new \InvalidArgumentException('Give one employee\'s number from the staff list.');
+        }
+
+        return self::load($ids[0]);
+    }
+
+    /**
+     * Owner 2026-12-19: «مرة حبيبة معاها 101 طلب ومرة 50» - one was everything ever left on her name (58 of
+     * them canceled), the other what was uploaded this month. What she has = what is open, and it is
+     * counted here, not by whichever filters the AI picks.
+     */
+    private static function load(int $staffId): array
+    {
+        $counts = self::base(['staff' => (string) $staffId])->selectRaw('r.status, count(*) as n')->groupBy('r.status')->orderByDesc('n')->pluck('n', 'status')->map(fn ($n) => (int) $n);
+        $named = fn ($c) => $c->mapWithKeys(fn ($n, $s) => [DeliveryResource::STATUS_LABELS[$s] ?? $s => $n])->all();
+        [$finished, $open] = $counts->partition(fn ($n, $s) => in_array($s, self::FINISHED, true));
+
+        return ['employee' => \App\Models\Staff::whereKey($staffId)->value('name'), 'open' => $open->sum(), 'open_by_status' => $named($open),
+            'finished' => $finished->sum(), 'finished_by_status' => $named($finished)];
     }
 
     /**
@@ -1023,9 +1066,11 @@ class AsfooraTools
         // from the last call was reused. The name he wrote is matched here, spelling evened out.
         $to = self::transferTarget((string) ($args['to_staff'] ?? ''));
         self::namedInHisMessage((string) ($args['as_written'] ?? ''), $to);
-        $done = $same = $missing = [];
-        $from = [];
-        foreach (self::ids($args) as $id) {
+        $ids = self::ids($args);
+        self::asHeAsked($ids, $to, (string) ($args['as_written'] ?? ''), (string) ($args['from_as_written'] ?? ''));
+        $done = $same = $missing = $refused = [];
+        $from = $statuses = [];
+        foreach ($ids as $id) {
             $r = InstallmentRequest::find($id);
             if (! $r) {
                 $missing[] = $id;
@@ -1037,12 +1082,112 @@ class AsfooraTools
 
                 continue;
             }
-            $from[$r->staff?->name ?? '—'] = ($from[$r->staff?->name ?? '—'] ?? 0) + 1;
+            $holder = $r->staff?->name ?? '—';
+            $label = DeliveryResource::STATUS_LABELS[$r->status] ?? $r->status;
             $r->forceFill(['staff_id' => $to->id, 'pending_staff_id' => null, 'transfer_requested_by' => null, 'transfer_requested_at' => null])->save();
+            // the model puts the employee back silently when a move is not allowed: only what really moved is said
+            if ((int) InstallmentRequest::whereKey($id)->value('staff_id') !== $to->id) {
+                $refused[] = $id;
+
+                continue;
+            }
+            $from[$holder] = ($from[$holder] ?? 0) + 1;
+            $statuses[$label] = ($statuses[$label] ?? 0) + 1;
             $done[] = $id;
         }
 
-        return ['moved' => count($done), 'to' => $to->name, 'by' => $actor->name, 'moved_from' => $from, 'already_his' => $same, 'not_found' => $missing];
+        return ['moved' => count($done), 'to' => $to->name, 'by' => $actor->name, 'moved_from' => $from, 'moved_statuses' => $statuses,
+            'already_his' => $same, 'not_found' => $missing, 'refused_by_system' => $refused, 'now_has' => self::load($to->id)];
+    }
+
+    /**
+     * Owner 2026-12-19: «حولي 20 طلب متوقف على حبيبة» took 20 from other employees; then «من يوزر متوقف» took
+     * the newest 20 on that account whatever their status: 6 stuck, 11 rejected, 3 waiting. Requests SHE
+     * picked (he did not write their numbers) must be in the status he named, and are taken from a
+     * working employee only when he named that employee. One that is not stops the whole transfer.
+     */
+    private static function asHeAsked(array $ids, \App\Models\Staff $to, string $toWritten, string $fromWritten): void
+    {
+        $parking = \App\Models\Staff::whereIn('email', array_column(InstallmentRequest::PARKING_ACCOUNTS, 0))->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (! self::$answerId || in_array($to->id, $parking, true)) {
+            return;
+        }
+        $messages = \App\Models\AsfooraMessage::where('asfoora_chat_id', self::$chatId)->where('id', '<', self::$answerId)->where('content', '!=', '')
+            ->latest('id')->limit(8)->get(['role', 'content']);
+        $his = $messages->where('role', 'user')->take(2)->pluck('content')->values();
+        // the message he answers is quoted in his: its numbers are his choice, its words are not
+        $own = $his->map(fn ($t) => preg_replace('/\[بيرد .*$/su', '', $t))->values();
+        if ($own->isEmpty() || preg_match('/(?<!\p{L})[وف]?رجع/u', NameMatch::normalize($own[0]))) {
+            return; // «رجعهم زي ما كانوا»: whatever they are now, they go back
+        }
+        $numbers = function ($texts) {
+            preg_match_all('/\d+/', $texts->implode(' '), $m);
+
+            return array_map('intval', $m[0]);
+        };
+        $picked = InstallmentRequest::with('staff')->whereIn('id', array_diff($ids, $numbers($his)))->where('staff_id', '!=', $to->id)->get();
+        if ($picked->isEmpty()) {
+            return;
+        }
+
+        // «آه حوّل» alone: what it is about is in his message before it
+        $without = fn (string $t) => $toWritten === '' ? $t : str_replace($toWritten, ' ', $t);
+        $wanted = self::statusesIn($without($own[0]));
+        if ($wanted === [] && mb_strlen($own[0]) <= 30 && isset($own[1])) {
+            $wanted = self::statusesIn($without($own[1]));
+        }
+        $label = fn ($s) => DeliveryResource::STATUS_LABELS[$s] ?? $s;
+        $list = fn ($rows, $by) => $rows->groupBy($by)->map(fn ($g, $k) => "{$k} ".$g->count().' (#'.$g->pluck('id')->take(30)->implode('، #').')')->implode(' | ');
+        $wrong = $wanted === [] ? collect() : $picked->reject(fn ($r) => in_array($r->status, $wanted, true));
+        if ($wrong->isNotEmpty()) {
+            throw new \InvalidArgumentException('Nothing was moved: he asked for «'.implode('، ', array_map($label, $wanted)).'» but these are not: '.$list($wrong, fn ($r) => $label($r->status))
+                .'. An account called «متوقف» also holds requests in other statuses. Call list_requests again with statuses ['.implode(', ', $wanted).'] (and staff = the account) for the number he asked, then transfer those. Fewer than he asked for? Move what there is and tell him how many.');
+        }
+
+        // a list he already saw in this chat («حوّليهم لسما») is his choice too
+        $seen = $numbers($messages->pluck('content'));
+        $owners = \App\Models\Staff::where('is_hitler', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $taken = $picked->filter(fn ($r) => $r->staff_id && ! in_array((int) $r->staff_id, [...$parking, ...$owners], true) && ! in_array($r->id, $seen, true));
+        $fromNorm = mb_strtolower(NameMatch::normalize($fromWritten));
+        $named = $fromNorm !== '' && self::statusesIn($fromWritten) === [] && $fromNorm !== mb_strtolower(NameMatch::normalize($toWritten))
+            && str_contains(mb_strtolower(NameMatch::normalize($own->implode("\n"))), $fromNorm);
+        if ($taken->isNotEmpty() && ! $named) {
+            throw new \InvalidArgumentException('Nothing was moved: these are with employees he did not say to take from: '.$list($taken, fn ($r) => $r->staff?->name ?? '—')
+                .'. Take them from the parking accounts instead (staff = the number of the account «متوقف»/«مرفوض»… with the statuses he asked for). If he did name the employee, send the name in from_as_written; if it is not clear, ask him «من مين؟».');
+        }
+    }
+
+    /**
+     * The statuses his words name («20 طلب متوقف»، «المرفوضة»); [] = none. «مش المرفوض» names nothing.
+     *
+     * @return list<string>
+     */
+    public static function statusesIn(string $text): array
+    {
+        $t = NameMatch::normalize($text);
+        $has = fn (string $stem, string $in) => preg_match('/(?<!\p{L})[وفبل]{0,2}(?:ال|ل)?(?:'.$stem.')/u', $in) === 1;
+        $found = $has('يستدل|غير مقيم', $t) ? ['not_found', 'rejected'] : [];
+        $t = preg_replace('/(?<!\p{L})(?:مش|غير|بدون|ماعدا|عدا)\s+(?:من\s+)?\p{L}+/u', ' ', $t);
+        foreach (['ائتمان|ايتمان' => 'credit_rejected', 'ايسكور|اي سكور|اسكور' => 'iscore_rejected', 'جنايي' => 'criminal_rejected', 'تيكت' => 'ticket'] as $stem => $status) {
+            if ($has($stem, $t)) {
+                $found[] = $status;
+            }
+        }
+        if ($found === [] && $has('مرفوض', $t)) {
+            $found = self::REJECTED;
+        }
+        if ($has('متوقف\p{L}*\s+امان', $t)) {
+            $found[] = 'paused_aman';
+        } elseif ($has('متوقف', $t)) {
+            array_push($found, 'paused', 'paused_aman');
+        }
+        foreach (['موافقه|موافقات|موافق عليه' => ['approved'], 'ملغي|لاغي' => ['canceled'], 'انتظار' => ['new'], 'جديد|جداد' => ['new', 'new_request'], 'تحت الاستعلام' => ['pending', 'work_check']] as $stem => $statuses) {
+            if ($has($stem, $t)) {
+                array_push($found, ...$statuses);
+            }
+        }
+
+        return array_values(array_unique($found));
     }
 
     /**
@@ -1312,7 +1457,9 @@ class AsfooraTools
     {
         $limit = max(1, min($cap, (int) ($cap === self::LIST_LIMIT ? ($args['limit'] ?? self::LIST_DEFAULT) : $cap)));
         $query = self::base($args)->leftJoin('machines as m', 'm.id', '=', 'r.machine_id');
-        $total = (clone $query)->count();
+        $byStatus = (clone $query)->selectRaw('r.status, count(*) as n')->groupBy('r.status')->orderByDesc('n')->pluck('n', 'status')
+            ->mapWithKeys(fn ($n, $s) => [DeliveryResource::STATUS_LABELS[$s] ?? $s => (int) $n])->all();
+        $total = array_sum($byStatus);
 
         $rows = $query->orderByDesc('r.id')->offset(max(0, (int) ($args['offset'] ?? 0)))->limit($limit)->get([
             'r.id', 'r.applicant_name', 'r.applicant_phone', 'r.applicant_phone_2', 'r.status', 's.name as staff',
@@ -1333,7 +1480,7 @@ class AsfooraTools
             'status_updated_at' => $r->status_updated_at,
         ])->all();
 
-        return ['total_matching' => $total, 'shown' => count($rows), 'requests' => $rows];
+        return ['total_matching' => $total, 'by_status' => $byStatus, 'shown' => count($rows), 'requests' => $rows];
     }
 
     private static function details(int $id): array
