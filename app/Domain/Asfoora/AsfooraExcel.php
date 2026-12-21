@@ -23,7 +23,7 @@ class AsfooraExcel
 {
     /** Arabic headers for the tools' own keys (run_sql's columns keep the names the AI gave them) */
     private const HEADERS = [
-        'id' => 'رقم الطلب', 'customer' => 'العميل', 'phone' => 'التليفون', 'phone_2' => 'تليفون تاني',
+        'id' => 'رقم الطلب', 'customer' => 'العميل', 'national_id' => 'الرقم القومي', 'phone' => 'التليفون', 'phone_2' => 'تليفون تاني',
         'status' => 'الحالة', 'staff' => 'الموظف', 'system' => 'النظام', 'machine' => 'المكنة', 'months' => 'المدة (شهر)',
         'reason' => 'السبب', 'notes' => 'ملاحظات', 'created_at' => 'تاريخ الرفع', 'status_updated_at' => 'آخر تغيير للحالة',
         'uploaded_by' => 'رفعه', 'owners' => 'اتنقل بين (الأقدم ← الأحدث)', 'taken_from' => 'السيلز اللي اتسحب منه الطلب',

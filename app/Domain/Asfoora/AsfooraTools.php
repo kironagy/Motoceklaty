@@ -72,9 +72,9 @@ class AsfooraTools
             ],
             [
                 'name' => 'list_requests',
-                'description' => 'Lists installment requests with filters: id, customer name and phones, status, employee, system, machine, reason (سبب) and notes, dates. Newest first, at most 200.',
+                'description' => 'Lists installment requests with filters: id, customer name, national id and phones, status, employee, system, machine, reason (سبب) and notes, dates. Newest first, at most 200.',
                 'parameters' => ['type' => 'object', 'properties' => $filters + [
-                    'limit' => ['type' => 'integer', 'description' => 'At most 200, default 50. total_matching tells how many there are - the Excel export always has all of them.'],
+                    'limit' => ['type' => 'integer', 'description' => 'At most 200, default 30. When the user wants the whole list pass 200 and page with offset until shown reaches total_matching - never stop at the default. The Excel export always has all of them.'],
                 ]],
             ],
             [
@@ -1462,11 +1462,12 @@ class AsfooraTools
         $total = array_sum($byStatus);
 
         $rows = $query->orderByDesc('r.id')->offset(max(0, (int) ($args['offset'] ?? 0)))->limit($limit)->get([
-            'r.id', 'r.applicant_name', 'r.applicant_phone', 'r.applicant_phone_2', 'r.status', 's.name as staff',
+            'r.id', 'r.applicant_name', 'r.applicant_national_id', 'r.applicant_phone', 'r.applicant_phone_2', 'r.status', 's.name as staff',
             'r.installment_type', 'm.name as machine', 'r.months', 'r.checks_report', 'r.notes', 'r.created_at', 'r.status_updated_at',
         ])->map(fn ($r) => [
             'id' => $r->id,
             'customer' => $r->applicant_name,
+            'national_id' => $r->applicant_national_id,
             'phone' => $r->applicant_phone,
             'phone_2' => $r->applicant_phone_2,
             'status' => DeliveryResource::STATUS_LABELS[$r->status] ?? $r->status,
