@@ -140,6 +140,7 @@ class InstallmentRequest extends Model
     'salary_amount',
     'salary_issue_date',
     'salary_slip_file',
+    'account_statement_files',
 
     // 🔹 معاش
     'pension_amount',
@@ -178,6 +179,7 @@ class InstallmentRequest extends Model
         'guarantor_birthdate' => 'date',
         'checks_report'       => 'array',
         'free_income_proof_images' => 'array',
+        'account_statement_files' => 'array',
         'notes'       => 'string',
         'status_updated_at' => 'datetime', 
         'transfer_requested_at' => 'datetime',

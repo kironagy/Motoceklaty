@@ -68,6 +68,21 @@ class DeliveryGuarantorsTest extends TestCase
         $this->assertNull($request->guarantor_id_image);
     }
 
+    public function test_an_employee_can_get_several_account_statement_photos(): void
+    {
+        Storage::fake(config('filament.default_filesystem_disk'));
+        $request = $this->request(['work_status' => 'employee']);
+
+        Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->fillForm(['account_statement_files' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $files = array_values($request->refresh()->account_statement_files);
+        $this->assertCount(2, $files);
+        $this->assertStringStartsWith('installments/account_statements/', $files[0]);
+    }
+
     private function request(array $extra = []): InstallmentRequest
     {
         $staff = Staff::create(['name' => 'S', 'email' => uniqid().'@x.com', 'password' => 'secret']);

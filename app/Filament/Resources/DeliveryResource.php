@@ -1527,7 +1527,27 @@ Forms\Components\TextInput::make('work_apartment')
 
 
 
-                    // ================================
+                                        Forms\Components\FileUpload::make('account_statement_files')
+                        ->label('كشف الحساب (أكتر من صورة)')
+                        ->directory('installments/account_statements')
+                        ->visibility('public')
+                        ->image()
+                        ->multiple()
+                        ->reorderable()
+                        ->orientImagesFromExif()
+                        ->imageEditor()
+                        ->maxSize(15360)
+                        ->imageResizeTargetWidth('1600')
+                        ->imageResizeMode('contain')
+                        ->imageResizeUpscale(false)
+                        ->downloadable()
+                        ->openable()
+                        ->nullable()
+                        ->columnSpan('full')
+                        ->visible(fn ($get) => $get('work_status') === 'employee'),
+
+
+// ================================
                     // السجل التجاري (صاحب نشاط)
                     // ================================
                     Forms\Components\Group::make([
