@@ -14,7 +14,7 @@
     <div class="ba" dir="rtl" @if ($isToday || $tab === 'delays') wire:poll.30s @endif>
         <style>
             .ba { --ink: #0f172a; --muted: #64748b; --card: #ffffff; --soft: #f8fafc; --line: rgba(148, 163, 184, .24); --in: #6366f1; --out: #10b981; --staff: #f59e0b; display: grid; gap: 18px; }
-            .dark .ba { --ink: #f1f5f9; --muted: #94a3b8; --card: #0f172a; --soft: #111c31; --line: rgba(148, 163, 184, .14); }
+            .dark .ba { --ink: #f1f5f9; --muted: #94a3b8; --card: rgb(var(--k-panel)); --soft: rgb(var(--k-panel-2)); --line: rgba(148, 163, 184, .14); }
             .ba-card { background: var(--card); border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 18px 40px -30px rgba(15, 23, 42, .45); }
 
             .ba-hero { position: relative; overflow: hidden; padding: 22px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between;

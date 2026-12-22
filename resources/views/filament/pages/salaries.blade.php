@@ -9,8 +9,8 @@
             }
 
             .dark .salary-page{
-                --card-bg:#111827;
-                --border:#1f2937;
+                --card-bg:rgb(var(--k-panel));
+                --border:rgb(var(--k-line) / .09);
                 --muted:#94a3b8;
             }
 
@@ -139,14 +139,14 @@
                 font-size:14px;
                 font-weight:900;
                 min-width:120px;
-                border:1px solid rgba(124,58,237,.22);
-                box-shadow:0 10px 24px rgba(124,58,237,.10);
+                border:1px solid rgb(var(--k-act-2) / .22);
+                box-shadow:0 10px 24px rgb(var(--k-act-2) / .10);
                 white-space:nowrap;
             }
 
             .salary-basic{
                 background:rgba(59,130,246,.12);
-                color:#2563eb;
+                color:var(--mg-brand);
             }
 
             .salary-day{
@@ -196,13 +196,13 @@
                 gap:8px;
                 white-space:nowrap;
                 min-width:120px;
-                box-shadow:0 12px 28px rgba(124,58,237,.25);
+                box-shadow:0 12px 28px rgb(var(--k-act-2) / .25);
                 transition:.2s ease;
             }
 
             .salary-bonus-btn:hover{
                 transform:translateY(-2px);
-                box-shadow:0 18px 35px rgba(124,58,237,.35);
+                box-shadow:0 18px 35px rgb(var(--k-act-2) / .35);
             }
 
             .salary-cancel-btn{

@@ -59,7 +59,7 @@ class TargetStatsWidget extends StatsOverviewWidget
                 ->extraAttributes([
                     'class' => '
                         relative overflow-hidden rounded-3xl
-                        bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950
+                        bg-gradient-to-br from-neutral-900 via-neutral-800 to-neutral-950
                         border border-white/10 shadow-2xl
                         hover:scale-[1.02] transition-all duration-300
                         [&_.fi-wi-stats-overview-stat-label]:text-white

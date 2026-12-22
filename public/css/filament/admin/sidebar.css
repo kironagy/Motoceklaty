@@ -14,8 +14,8 @@
 .fi-sidebar {
     isolation: isolate;
     background:
-        radial-gradient(120% 40% at 50% 0%, rgba(45, 212, 191, .10), transparent 70%),
-        linear-gradient(180deg, #0b1322 0%, #0d1628 45%, #0a1120 100%) !important;
+        radial-gradient(120% 40% at 50% 0%, rgb(var(--k-brand) / .10), transparent 70%),
+        linear-gradient(180deg, rgb(var(--k-night)) 0%, rgb(var(--k-night)) 45%, rgb(var(--k-night)) 100%) !important;
 }
 
 /* two soft lights drifting behind the menu */
@@ -25,8 +25,8 @@
     inset: -20%;
     z-index: -1;
     background:
-        radial-gradient(38% 24% at 20% 18%, rgba(45, 212, 191, .16), transparent 70%),
-        radial-gradient(34% 22% at 85% 62%, rgba(129, 140, 248, .13), transparent 70%),
+        radial-gradient(38% 24% at 20% 18%, rgb(var(--k-brand) / .16), transparent 70%),
+        radial-gradient(34% 22% at 85% 62%, rgb(var(--k-ember) / .13), transparent 70%),
         radial-gradient(30% 18% at 30% 92%, rgba(251, 191, 36, .07), transparent 70%);
     animation: mg-side-aurora 22s ease-in-out infinite alternate;
     pointer-events: none;
@@ -42,8 +42,8 @@
     height: 30%;
     z-index: 5;
     border-radius: 999px;
-    background: linear-gradient(180deg, transparent, #5eead4, #a5b4fc, transparent);
-    filter: drop-shadow(0 0 6px #2dd4bf);
+    background: linear-gradient(180deg, transparent, rgb(var(--k-brand-soft)), rgb(var(--k-peach)), transparent);
+    filter: drop-shadow(0 0 6px rgb(var(--k-brand)));
     animation: mg-side-headlight 7s cubic-bezier(.6, 0, .3, 1) 1.5s infinite;
     pointer-events: none;
 }
@@ -56,8 +56,8 @@
 
     .fi-sidebar-close-overlay {
         background:
-            radial-gradient(80% 60% at 100% 30%, rgba(45, 212, 191, .14), transparent 70%),
-            rgba(2, 6, 23, .6) !important;
+            radial-gradient(80% 60% at 100% 30%, rgb(var(--k-brand) / .14), transparent 70%),
+            rgb(var(--k-shade) / .6) !important;
         backdrop-filter: blur(6px) saturate(1.2);
     }
 }
@@ -74,7 +74,7 @@
     position: absolute;
     inset: auto 15% 0;
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(94, 234, 212, .5), transparent);
+    background: linear-gradient(90deg, transparent, rgb(var(--k-brand-soft) / .5), transparent);
 }
 
 .fi-sidebar-header::after {
@@ -86,7 +86,7 @@
     height: 70px;
     z-index: -1;
     border-radius: 999px;
-    background: radial-gradient(closest-side, rgba(45, 212, 191, .28), transparent);
+    background: radial-gradient(closest-side, rgb(var(--k-brand) / .28), transparent);
     transform: translate(-50%, -50%);
     animation: mg-side-breathe 4.5s ease-in-out infinite;
     pointer-events: none;
@@ -94,14 +94,13 @@
 
 .fi-sidebar-header .fi-logo {
     animation: mg-side-float 6s ease-in-out infinite;
-    /* owner 2026-11-22: the logo is white in the sidebar only */
-    filter: brightness(0) invert(1) drop-shadow(0 6px 16px rgba(45, 212, 191, .35));
+    filter: drop-shadow(0 6px 16px rgb(var(--k-brand) / .35));
 }
 
 /* ---------- nav ---------- */
 .fi-sidebar-nav {
     scrollbar-width: thin;
-    scrollbar-color: rgba(94, 234, 212, .25) transparent;
+    scrollbar-color: rgb(var(--k-brand-soft) / .25) transparent;
 }
 
 .fi-sidebar-nav-groups { gap: 1.4rem !important; }
@@ -117,7 +116,7 @@
     font-size: .72rem !important;
     font-weight: 800 !important;
     letter-spacing: .04em;
-    color: #6f80a0 !important;
+    color: rgb(var(--k-steel)) !important;
 }
 
 .fi-sidebar-group-label::before {
@@ -126,8 +125,8 @@
     height: 6px;
     border-radius: 2px;
     transform: rotate(45deg);
-    background: var(--g, #2dd4bf);
-    box-shadow: 0 0 10px var(--g, #2dd4bf);
+    background: var(--g, rgb(var(--k-brand)));
+    box-shadow: 0 0 10px var(--g, rgb(var(--k-brand)));
 }
 
 .fi-sidebar-group-button::after {
@@ -135,23 +134,23 @@
     order: 2;
     flex: 1;
     height: 1px;
-    background: linear-gradient(to left, rgba(148, 163, 184, .22), transparent);
+    background: linear-gradient(to left, rgb(var(--k-line) / .22), transparent);
 }
 
 [dir="ltr"] .fi-sidebar-group-button::after {
-    background: linear-gradient(to right, rgba(148, 163, 184, .22), transparent);
+    background: linear-gradient(to right, rgb(var(--k-line) / .22), transparent);
 }
 
 .fi-sidebar-group-collapse-button { order: 3; }
 .fi-sidebar-group-collapse-button svg { transition: transform .4s var(--mg-ease); }
 
-.fi-sidebar-group:nth-child(4n+1) { --g: #2dd4bf; }
+.fi-sidebar-group:nth-child(4n+1) { --g: #ff7a00; }
 .fi-sidebar-group:nth-child(4n+2) { --g: #fbbf24; }
-.fi-sidebar-group:nth-child(4n+3) { --g: #a78bfa; }
-.fi-sidebar-group:nth-child(4n+4) { --g: #38bdf8; }
+.fi-sidebar-group:nth-child(4n+3) { --g: #ff5a1f; }
+.fi-sidebar-group:nth-child(4n+4) { --g: #ffb35c; }
 
 /* ---------- items ---------- */
-.fi-sidebar-item { --h: #2dd4bf; }
+.fi-sidebar-item { --h: rgb(var(--k-brand)); }
 
 /* the items fly in each time the menu opens */
 .fi-sidebar-open .fi-sidebar-item {
@@ -160,12 +159,12 @@
 }
 
 /* a hue for every item, cycling down the list */
-.fi-sidebar-item:nth-child(7n+1) { --h: #2dd4bf; --ii: 1; }
-.fi-sidebar-item:nth-child(7n+2) { --h: #38bdf8; --ii: 2; }
-.fi-sidebar-item:nth-child(7n+3) { --h: #a78bfa; --ii: 3; }
+.fi-sidebar-item:nth-child(7n+1) { --h: #ff7a00; --ii: 1; }
+.fi-sidebar-item:nth-child(7n+2) { --h: #ffb35c; --ii: 2; }
+.fi-sidebar-item:nth-child(7n+3) { --h: #ff5a1f; --ii: 3; }
 .fi-sidebar-item:nth-child(7n+4) { --h: #fbbf24; --ii: 4; }
-.fi-sidebar-item:nth-child(7n+5) { --h: #fb7185; --ii: 5; }
-.fi-sidebar-item:nth-child(7n+6) { --h: #a3e635; --ii: 6; }
+.fi-sidebar-item:nth-child(7n+5) { --h: #ff8f33; --ii: 5; }
+.fi-sidebar-item:nth-child(7n+6) { --h: #ffc370; --ii: 6; }
 .fi-sidebar-item:nth-child(7n+7) { --h: #fb923c; --ii: 7; }
 
 .fi-sidebar-group:nth-child(1) { --gi: 0; }
@@ -192,8 +191,8 @@
     height: 2.3rem;
     margin-top: -1.15rem;
     border-radius: 12px;
-    background: color-mix(in srgb, var(--h) 7%, rgba(148, 163, 184, .05));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 14%, rgba(148, 163, 184, .06));
+    background: color-mix(in srgb, var(--h) 7%, rgb(var(--k-line) / .05));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 14%, rgb(var(--k-line) / .06));
     transition: transform .45s cubic-bezier(.3, 1.6, .5, 1), background .35s, box-shadow .35s;
 }
 
@@ -203,14 +202,14 @@
     width: 1.3rem !important;
     height: 1.3rem !important;
     margin-inline: .3rem;
-    color: color-mix(in srgb, var(--h) 55%, #8696b0) !important;
+    color: color-mix(in srgb, var(--h) 55%, rgb(var(--k-mute))) !important;
     transition: transform .45s cubic-bezier(.3, 1.6, .5, 1), color .3s !important;
 }
 
 .fi-sidebar-item-label {
     position: relative;
     z-index: 1;
-    color: #c6d0de !important;
+    color: rgb(var(--k-soft-text)) !important;
     font-weight: 700 !important;
     font-size: .9rem !important;
     transition: color .3s, letter-spacing .4s var(--mg-ease);
@@ -263,13 +262,13 @@
 }
 
 .fi-sidebar-item-active > a::before {
-    background: linear-gradient(140deg, var(--h), color-mix(in srgb, var(--h) 55%, #0b1322)) !important;
+    background: linear-gradient(140deg, var(--h), color-mix(in srgb, var(--h) 55%, rgb(var(--k-night)))) !important;
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--h) 14%, transparent), 0 10px 24px -6px var(--h) !important;
     transform: none;
 }
 
 .fi-sidebar-item-active .fi-sidebar-item-icon {
-    color: #0b1322 !important;
+    color: rgb(var(--k-night)) !important;
 }
 
 .fi-sidebar-item-active .fi-sidebar-item-label {

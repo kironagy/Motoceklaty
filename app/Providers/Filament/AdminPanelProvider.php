@@ -33,17 +33,30 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             // ?v= changes with every build, so browsers never keep an old theme
             ->theme(asset('css/filament/admin/theme.css').'?v='.@filemtime(public_path('css/filament/admin/theme.css')))
-            ->login()
+            ->login(\App\Filament\Pages\Auth\Login::class)
             ->authGuard('filament')
             // On a merchant's subdomain the panel wears its showroom's name and logo
             ->brandName(fn () => \App\Support\Merchants\MerchantTenancy::current()?->showroom_name ?? config('app.name'))
             ->brandLogo(fn () => \App\Support\Merchants\MerchantTenancy::current()
                 ? \App\Support\Merchants\MerchantTenancy::current()->logoUrl()
-                : asset('images/logolog.png'))
+                : asset('images/motogate-orange-on-light.png'))
+            // Same logo with white letters for black surfaces; a showroom has one logo for both
+            ->darkModeBrandLogo(fn () => \App\Support\Merchants\MerchantTenancy::current()
+                ? null
+                : asset('images/motogate-orange-on-dark.png'))
+            // The brand is orange on black; whoever picked light mode keeps it
+            ->defaultThemeMode(\Filament\Enums\ThemeMode::Dark)
             ->brandLogoHeight('3.5rem')
             ->colors([
-                'primary' => Color::Teal,
-                'warning' => Color::Amber,
+                // The logo's orange. 600 is dark enough to read as text on white
+                'primary' => [
+                    50 => '255, 245, 235', 100 => '255, 232, 209', 200 => '255, 206, 158', 300 => '255, 173, 97',
+                    400 => '255, 143, 51', 500 => '255, 122, 0', 600 => '194, 74, 0', 700 => '158, 58, 0',
+                    800 => '122, 46, 4', 900 => '97, 38, 7', 950 => '51, 17, 0',
+                ],
+                'gray' => Color::Neutral,
+                // Yellow, so a warning never reads as the brand
+                'warning' => Color::Yellow,
             ])
             // Sidebar order: daily work first, settings last.
             ->navigationGroups([
@@ -85,19 +98,19 @@ class AdminPanelProvider extends PanelProvider
         // Owner 2026-11-22: the stats cards' look (plain CSS, after the theme)
         ->renderHook(
             'panels::head.end',
-            fn () => collect(['stats-cards', 'staff-ranking', 'sidebar', 'deliveries-table', 'deliveries-form', 'treasury'])->map(fn ($f) => '<link rel="stylesheet" href="'.asset("css/filament/admin/{$f}.css").'?v='.@filemtime(public_path("css/filament/admin/{$f}.css")).'">')->implode('')
+            fn () => collect(['palette', 'stats-cards', 'staff-ranking', 'sidebar', 'deliveries-table', 'deliveries-form', 'treasury', 'ignition'])->map(fn ($f) => '<link rel="stylesheet" href="'.asset("css/filament/admin/{$f}.css").'?v='.@filemtime(public_path("css/filament/admin/{$f}.css")).'">')->implode('')
         )
         // Owner 2026-11-27: installable as an app (Android/iPhone) so its notifications behave like an app's
         ->renderHook(
             'panels::head.end',
-            fn () => '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0b1220">'
+            fn () => '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0a0a0b">'
                 .'<link rel="apple-touch-icon" href="/images/app/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">'
         )
-        // A showroom's own logo keeps its colours (the main logo is whitened in the sidebar)
+        // A showroom's own logo keeps its colours on the sidebar's black
         ->renderHook(
             'panels::head.end',
             fn () => \App\Support\Merchants\MerchantTenancy::current()
-                ? '<style>.fi-sidebar-header .fi-logo{filter:drop-shadow(0 6px 16px rgba(45,212,191,.35))}</style>'
+                ? '<style>.fi-sidebar-header .fi-logo{filter:drop-shadow(0 6px 16px rgb(var(--k-brand) / .35))}</style>'
                 : ''
         )
         // Owner 2026-11-23: a request's edit page opens with its summary card and the sections rail
@@ -111,6 +124,21 @@ class AdminPanelProvider extends PanelProvider
                     : '';
             },
             \App\Filament\Resources\DeliveryResource\Pages\EditDelivery::class,
+        )
+        // Owner 2026-12-22: orange on black is the default skin; the button brings back the blue one.
+        // Set before the first paint, so a blue page never flashes orange
+        ->renderHook(
+            'panels::head.start',
+            fn () => '<script>try { if (localStorage.getItem("mg-skin") === "blue") document.documentElement.dataset.mgSkin = "blue"; } catch (e) {}</script>'
+        )
+        ->renderHook(
+            'panels::user-menu.before',
+            fn () => auth('filament')->check() ? view('filament.components.skin-switch') : ''
+        )
+        // The login page is the showroom at dusk behind the form
+        ->renderHook(
+            'panels::body.start',
+            fn () => request()->routeIs('filament.admin.auth.*') ? view('filament.components.login-scene') : ''
         )
         ->renderHook(
             'panels::body.end',

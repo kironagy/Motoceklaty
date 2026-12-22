@@ -79,17 +79,17 @@
     >
         <style>
             /* Same palette as the dashboard theme (resources/css/filament/admin/theme.css): navy cards, blue-purple accents. */
-            .pm { --pm-grad: linear-gradient(135deg, #2563eb, #7c3aed); --pm-blue: #2563eb; --pm-card: #fff; --pm-bar: #fff; --pm-border: #e5e7eb; --pm-line: #eef2f7; --pm-head: linear-gradient(135deg, rgba(37,99,235,.08), rgba(124,58,237,.08)); --pm-even: #f8fafc; --pm-hover: #eff6ff; --pm-text: #111827; --pm-muted: #6b7280; --pm-box: #fff; --pm-box-border: #cbd5e1; --pm-shadow: 0 12px 30px rgba(15,23,42,.08); font-family: inherit; }
-            .dark .pm { --pm-card: #1C293E; --pm-bar: #1C293E; --pm-border: rgba(255,255,255,.08); --pm-line: rgba(255,255,255,.07); --pm-head: linear-gradient(135deg, rgba(37,99,235,.18), rgba(124,58,237,.18)); --pm-even: rgba(255,255,255,.035); --pm-hover: rgba(37,99,235,.16); --pm-text: #f8fafc; --pm-muted: rgba(229,231,235,.6); --pm-box: rgba(255,255,255,.06); --pm-box-border: rgba(255,255,255,.18); --pm-shadow: 0 18px 45px rgba(0,0,0,.35); }
+            .pm { --pm-grad: linear-gradient(135deg, rgb(var(--k-act-btn)), rgb(var(--k-act-btn-2))); --pm-blue: rgb(var(--k-act-text)); --pm-card: #fff; --pm-bar: #fff; --pm-border: #e5e7eb; --pm-line: #eef2f7; --pm-head: linear-gradient(135deg, rgb(var(--k-act) / .08), rgb(var(--k-act-2) / .08)); --pm-even: #f8fafc; --pm-hover: rgb(var(--k-hover)); --pm-text: #111827; --pm-muted: #6b7280; --pm-box: #fff; --pm-box-border: #cbd5e1; --pm-shadow: 0 12px 30px rgba(15,23,42,.08); font-family: inherit; }
+            .dark .pm { --pm-blue: rgb(var(--k-act-text-dark)); --pm-card: rgb(var(--k-panel)); --pm-bar: rgb(var(--k-panel)); --pm-border: rgba(255,255,255,.08); --pm-line: rgba(255,255,255,.07); --pm-head: linear-gradient(135deg, rgb(var(--k-act) / .18), rgb(var(--k-act-2) / .18)); --pm-even: rgba(255,255,255,.035); --pm-hover: rgb(var(--k-act) / .16); --pm-text: #f8fafc; --pm-muted: rgba(229,231,235,.6); --pm-box: rgba(255,255,255,.06); --pm-box-border: rgba(255,255,255,.18); --pm-shadow: 0 18px 45px rgba(0,0,0,.35); }
             .pm-bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; padding: .8rem; border: 1px solid var(--pm-border); border-radius: 14px; background: var(--pm-bar); box-shadow: var(--pm-shadow); margin-bottom: .9rem; }
             .pm-search { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: .45rem; background: var(--pm-box); border: 1px solid var(--pm-box-border); border-radius: 10px; padding: 0 .7rem; transition: .15s; }
-            .pm-search:focus-within { border-color: var(--pm-blue); box-shadow: 0 0 0 3px rgba(37,99,235,.2); }
+            .pm-search:focus-within { border-color: var(--pm-blue); box-shadow: 0 0 0 3px rgb(var(--k-act) / .2); }
             .pm-search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: .55rem 0; color: var(--pm-text); font-size: .875rem; outline: none; box-shadow: none; }
             .pm-search input::placeholder { color: var(--pm-muted); }
-            .pm-chip { display: inline-flex; align-items: center; font-size: .8rem; font-weight: 700; color: #fff; background: var(--pm-grad); border-radius: 999px; padding: .35rem .85rem; white-space: nowrap; box-shadow: 0 6px 16px rgba(37,99,235,.3); }
+            .pm-chip { display: inline-flex; align-items: center; font-size: .8rem; font-weight: 700; color: #fff; background: var(--pm-grad); border-radius: 999px; padding: .35rem .85rem; white-space: nowrap; box-shadow: 0 6px 16px rgb(var(--k-act) / .3); }
             .pm-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
             .pm-btn { font-size: .78rem; font-weight: 600; padding: .4rem .75rem; border-radius: 9px; border: 1px solid var(--pm-border); background: var(--pm-box); color: var(--pm-text); cursor: pointer; transition: .15s; white-space: nowrap; }
-            .pm-btn:hover { background: var(--pm-grad); border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgba(37,99,235,.3); }
+            .pm-btn:hover { background: var(--pm-grad); border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgb(var(--k-act) / .3); }
             .pm-btn.pm-danger:hover { background: #ef4444; box-shadow: 0 6px 16px rgba(239,68,68,.3); }
             .pm-group { border: 1px solid var(--pm-border); border-radius: 14px; background: var(--pm-card); box-shadow: var(--pm-shadow); margin-bottom: .8rem; overflow: hidden; }
             .pm-ghead { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; padding: .7rem .9rem; cursor: pointer; user-select: none; background: var(--pm-head); position: relative; }
@@ -110,9 +110,9 @@
             .pm-page { font-size: .68rem; color: var(--pm-muted); margin-right: .35rem; }
             .pm-colhead { display: inline-flex; flex-direction: column; align-items: center; gap: .3rem; background: none; border: 0; cursor: pointer; color: inherit; font: inherit; padding: 0; }
             .pm-box { width: 1.75rem; height: 1.75rem; display: inline-grid; place-items: center; border-radius: 8px; border: 1.5px solid var(--pm-box-border); background: var(--pm-box); color: #fff; cursor: pointer; transition: .15s; padding: 0; }
-            .pm-box:hover { border-color: var(--pm-blue); box-shadow: 0 0 0 3px rgba(37,99,235,.18); }
-            .pm-box.pm-on { background: var(--pm-grad); border-color: transparent; box-shadow: 0 4px 12px rgba(37,99,235,.35); }
-            .pm-box.pm-some { background: rgba(37,99,235,.18); border-color: var(--pm-blue); color: #60a5fa; }
+            .pm-box:hover { border-color: var(--pm-blue); box-shadow: 0 0 0 3px rgb(var(--k-act) / .18); }
+            .pm-box.pm-on { background: var(--pm-grad); border-color: transparent; box-shadow: 0 4px 12px rgb(var(--k-act) / .35); }
+            .pm-box.pm-some { background: rgb(var(--k-act) / .18); border-color: var(--pm-blue); color: #60a5fa; }
             html:not(.dark) .pm-box.pm-some { color: var(--pm-blue); }
             .pm-box.pm-sm { width: 1.3rem; height: 1.3rem; border-radius: 6px; }
             .pm-box svg { width: 70%; height: 70%; }

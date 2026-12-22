@@ -25,10 +25,10 @@
         <ul id="mg-push-test-out" hidden></ul>
     </div>
     <style>
-        .mg-push-test { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(45, 212, 191, .35); background: rgba(45, 212, 191, .07); }
+        .mg-push-test { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgb(var(--k-brand) / .35); background: rgb(var(--k-brand) / .07); }
         .mg-push-test > div { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; }
         .mg-push-test span { opacity: .75; font-size: .9em; }
-        .mg-push-test button { padding: 9px 16px; border-radius: 10px; background: #0d9488; color: #fff; font-weight: 700; }
+        .mg-push-test button { padding: 9px 16px; border-radius: 10px; background: rgb(var(--k-deep)); color: #fff; font-weight: 700; }
         .mg-push-test button:disabled { opacity: .6; }
         .mg-push-test ul { flex-basis: 100%; margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: .95em; }
     </style>

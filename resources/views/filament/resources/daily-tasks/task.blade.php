@@ -18,7 +18,7 @@
     .dt h4 { font-size: .8rem; font-weight: 800; color: var(--dt-muted); margin-bottom: .4rem; }
     .dt-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; }
     .dt-file { display: flex; flex-direction: column; gap: .35rem; border: 1px solid var(--dt-line); border-radius: 12px; padding: .45rem; text-decoration: none; color: var(--dt-text); font-size: .78rem; word-break: break-all; }
-    .dt-file:hover { border-color: #2563eb; }
+    .dt-file:hover { border-color: var(--mg-brand); }
     .dt-file img { width: 100%; height: 6rem; object-fit: cover; border-radius: 8px; }
     .dt-file .ic { height: 6rem; display: grid; place-items: center; font-size: 2rem; background: var(--dt-soft); border-radius: 8px; }
 </style>

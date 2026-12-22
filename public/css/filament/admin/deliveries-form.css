@@ -7,22 +7,22 @@
    ===================================================================== */
 
 .fi-resource-deliveries:is(.fi-resource-edit-record-page, .fi-resource-create-record-page) {
-    --h: #2dd4bf;
+    --h: rgb(var(--k-brand));
 }
 
 /* ---------- one colour per section ---------- */
-.fi-resource-deliveries [id="data.byanat-alntham-oalmkn"] { --h: #38bdf8; } /* the system and machine: sky */
-.fi-resource-deliveries [id="data.aard-alsaar"]           { --h: #2dd4bf; } /* the price offer: teal */
-.fi-resource-deliveries [id="data.byanat-alaamyl"]        { --h: #2dd4bf; } /* the customer: teal */
-.fi-resource-deliveries [id="data.alhal-alothyfy"]        { --h: #2dd4bf; } /* the job: teal (owner 2026-11-23: like the customer) */
-.fi-resource-deliveries [id="data.aanoan-alaaml"]         { --h: #2dd4bf; } /* the work address: teal */
+.fi-resource-deliveries [id="data.byanat-alntham-oalmkn"] { --h: rgb(var(--k-glow)); } /* the system and machine: amber */
+.fi-resource-deliveries [id="data.aard-alsaar"]           { --h: rgb(var(--k-brand)); } /* the price offer: orange */
+.fi-resource-deliveries [id="data.byanat-alaamyl"]        { --h: rgb(var(--k-brand)); } /* the customer: orange */
+.fi-resource-deliveries [id="data.alhal-alothyfy"]        { --h: rgb(var(--k-brand)); } /* the job: orange (owner 2026-11-23: like the customer) */
+.fi-resource-deliveries [id="data.aanoan-alaaml"]         { --h: rgb(var(--k-brand)); } /* the work address: orange */
 .fi-resource-deliveries [id="data.byanat-aldamn"]         { --h: #fb7185; } /* the guarantor: rose */
-.fi-resource-deliveries [id="data.almlahthat"]            { --h: #2dd4bf; } /* the notes: teal (owner 2026-11-23: like the customer) */
+.fi-resource-deliveries [id="data.almlahthat"]            { --h: rgb(var(--k-brand)); } /* the notes: orange (owner 2026-11-23: like the customer) */
 .fi-resource-deliveries [id="data.mragaa-altlb"]          { --h: #f472b6; } /* the review: pink */
 
 /* ---------- the page title ---------- */
 .fi-resource-deliveries:is(.fi-resource-edit-record-page, .fi-resource-create-record-page) .fi-header-heading {
-    background: linear-gradient(100deg, var(--mg-text) 30%, #2dd4bf 65%, #38bdf8);
+    background: linear-gradient(100deg, var(--mg-text) 30%, rgb(var(--k-brand)) 65%, rgb(var(--k-glow)));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent !important;
@@ -122,7 +122,7 @@
     padding: 9px;
     border-radius: 13px;
     color: #fff !important;
-    background: linear-gradient(135deg, var(--h), color-mix(in srgb, var(--h) 55%, #0f172a));
+    background: linear-gradient(135deg, var(--h), color-mix(in srgb, var(--h) 55%, rgb(var(--k-coal))));
     box-shadow: 0 8px 18px -8px var(--h), inset 0 1px 0 rgba(255, 255, 255, .3);
     transition: transform .4s var(--mg-ease);
 }
@@ -221,7 +221,7 @@
 
 /* ---------- toggles in the section's colour ---------- */
 .fi-resource-deliveries .fi-fo-toggle[aria-checked="true"] {
-    background: linear-gradient(135deg, var(--h), color-mix(in srgb, var(--h) 60%, #0f172a)) !important;
+    background: linear-gradient(135deg, var(--h), color-mix(in srgb, var(--h) 60%, rgb(var(--k-coal)))) !important;
     box-shadow: 0 0 12px -2px var(--h);
 }
 
@@ -287,7 +287,7 @@
     padding: 12px 14px;
     border-radius: 20px;
     background: color-mix(in srgb, var(--mg-surface) 78%, transparent);
-    box-shadow: 0 0 0 1px var(--mg-border), 0 20px 44px -18px rgba(2, 6, 23, .45);
+    box-shadow: 0 0 0 1px var(--mg-border), 0 20px 44px -18px rgb(var(--k-shade) / .45);
     backdrop-filter: blur(14px) saturate(1.4);
     -webkit-backdrop-filter: blur(14px) saturate(1.4);
     animation: mg-rf-rise .7s var(--mg-ease) .5s both;
@@ -299,15 +299,15 @@
 }
 
 .fi-resource-deliveries:is(.fi-resource-edit-record-page, .fi-resource-create-record-page) .fi-form-actions .fi-btn.fi-color-primary {
-    background: linear-gradient(120deg, #14b8a6, #38bdf8) !important;
-    box-shadow: 0 10px 24px -10px rgba(45, 212, 191, .8);
+    background: linear-gradient(120deg, rgb(var(--k-hot)), rgb(var(--k-glow))) !important;
+    box-shadow: 0 10px 24px -10px rgb(var(--k-brand) / .8);
     transition: transform .25s var(--mg-ease), box-shadow .25s, filter .25s;
 }
 
 .fi-resource-deliveries:is(.fi-resource-edit-record-page, .fi-resource-create-record-page) .fi-form-actions .fi-btn.fi-color-primary:hover {
     transform: translateY(-2px);
     filter: brightness(1.08);
-    box-shadow: 0 14px 30px -10px rgba(45, 212, 191, .9);
+    box-shadow: 0 14px 30px -10px rgb(var(--k-brand) / .9);
 }
 
 /* ---------- motion ---------- */
@@ -370,7 +370,7 @@
     border-radius: 28px;
     background:
         radial-gradient(90% 140% at 100% 0%, color-mix(in srgb, var(--st) 22%, transparent), transparent 60%),
-        radial-gradient(70% 120% at 0% 100%, rgba(56, 189, 248, .12), transparent 60%),
+        radial-gradient(70% 120% at 0% 100%, rgb(var(--k-glow) / .12), transparent 60%),
         var(--mg-surface);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, .06),
@@ -410,7 +410,7 @@
     pointer-events: none;
 }
 .mg-rq-orb.o1 { top: -90px; right: 18%; background: var(--st); animation: mg-rq-drift 12s ease-in-out infinite; }
-.mg-rq-orb.o2 { bottom: -110px; left: 30%; background: #38bdf8; opacity: .18; animation: mg-rq-drift 15s ease-in-out -4s infinite reverse; }
+.mg-rq-orb.o2 { bottom: -110px; left: 30%; background: rgb(var(--k-glow)); opacity: .18; animation: mg-rq-drift 15s ease-in-out -4s infinite reverse; }
 
 /* ---------- who ---------- */
 .mg-rq-who {
@@ -428,7 +428,7 @@
     width: 76px;
     height: 76px;
     border-radius: 24px;
-    background: linear-gradient(135deg, var(--st), color-mix(in srgb, var(--st) 45%, #0f172a));
+    background: linear-gradient(135deg, var(--st), color-mix(in srgb, var(--st) 45%, rgb(var(--k-coal))));
     box-shadow: 0 14px 30px -12px var(--st), inset 0 1px 0 rgba(255, 255, 255, .35);
     transform: rotate(-6deg);
     animation: mg-rq-bob 5s ease-in-out infinite;
@@ -538,11 +538,11 @@
 .mg-rq-meter .track { stroke: color-mix(in srgb, var(--mg-text) 9%, transparent); }
 
 .mg-rq-meter .fill {
-    stroke: #2dd4bf;
+    stroke: rgb(var(--k-brand));
     stroke-linecap: round;
     stroke-dasharray: 326.7;
     stroke-dashoffset: 326.7;
-    filter: drop-shadow(0 0 6px rgba(45, 212, 191, .7));
+    filter: drop-shadow(0 0 6px rgb(var(--k-brand) / .7));
     transition: stroke-dashoffset 1.2s var(--mg-ease), stroke .4s;
 }
 
@@ -638,7 +638,7 @@
 .mg-rq-rail::-webkit-scrollbar { display: none; }
 
 .mg-rq-step {
-    --h: #2dd4bf;
+    --h: rgb(var(--k-brand));
     flex: none;
     display: flex;
     align-items: center;
@@ -745,7 +745,7 @@
         padding: 14px;
         border-radius: 24px;
         background: color-mix(in srgb, var(--mg-surface) 72%, transparent);
-        box-shadow: 0 0 0 1px var(--mg-border), 0 24px 50px -24px rgba(2, 6, 23, .5);
+        box-shadow: 0 0 0 1px var(--mg-border), 0 24px 50px -24px rgb(var(--k-shade) / .5);
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
     }

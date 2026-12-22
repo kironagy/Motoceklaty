@@ -3,7 +3,7 @@
 
 /* =====================================================================
    MotoGate Admin theme
-   Calm navy base, teal brand (from the logo), amber as the warm accent.
+   Carbon black base, the logo's orange as the only brand colour.
    Every color comes from the tokens below: change a token, not a rule.
    ===================================================================== */
 
@@ -13,67 +13,67 @@
     --mg-font: 'Cairo', ui-sans-serif, system-ui, sans-serif;
 
     /* brand */
-    --mg-brand: #0d9488;
-    --mg-brand-strong: #0f766e;
-    --mg-brand-soft: rgba(13, 148, 136, .10);
-    --mg-brand-ring: rgba(13, 148, 136, .35);
-    --mg-accent: #f59e0b;
+    --mg-brand: #c24a00;
+    --mg-brand-strong: #a33d00;
+    --mg-brand-soft: rgba(194, 74, 0, .10);
+    --mg-brand-ring: rgba(194, 74, 0, .35);
+    --mg-accent: #ff7a00;
 
     /* surfaces (light) */
-    --mg-canvas: #f4f6fa;
+    --mg-canvas: #f3f3f4;
     --mg-surface: #ffffff;
-    --mg-surface-2: #f8fafc;
-    --mg-surface-hover: #f1f5f9;
-    --mg-border: #e3e8ef;
-    --mg-border-strong: #cfd8e3;
+    --mg-surface-2: #f8f8f8;
+    --mg-surface-hover: #fff3e8;
+    --mg-border: #e4e3e1;
+    --mg-border-strong: #cfccc8;
 
     /* text (light) */
-    --mg-text: #0f172a;
-    --mg-text-2: #334155;
-    --mg-muted: #5b6b82;
+    --mg-text: #111112;
+    --mg-text-2: #3a3835;
+    --mg-muted: #63605c;
 
-    /* sidebar stays navy in both modes */
-    --mg-side: #0e1729;
-    --mg-side-2: #131f36;
-    --mg-side-border: rgba(148, 163, 184, .10);
-    --mg-side-text: #c3cddb;
-    --mg-side-muted: #7f8ea6;
-    --mg-side-active: rgba(45, 212, 191, .12);
-    --mg-side-active-text: #5eead4;
+    /* sidebar stays black in both modes */
+    --mg-side: #0a0a0b;
+    --mg-side-2: #111112;
+    --mg-side-border: rgba(255, 255, 255, .10);
+    --mg-side-text: #d9d6d2;
+    --mg-side-muted: #8f8a84;
+    --mg-side-active: rgba(255, 122, 0, .12);
+    --mg-side-active-text: #ffa24d;
 
     /* shape and depth */
     --mg-r-sm: 8px;
     --mg-r: 12px;
     --mg-r-lg: 16px;
     --mg-r-xl: 20px;
-    --mg-shadow-sm: 0 1px 2px rgba(15, 23, 42, .04), 0 1px 3px rgba(15, 23, 42, .05);
-    --mg-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -8px rgba(15, 23, 42, .10);
-    --mg-shadow-lg: 0 24px 60px -16px rgba(15, 23, 42, .25);
+    --mg-shadow-sm: 0 1px 2px rgba(17, 17, 18, .04), 0 1px 3px rgba(17, 17, 18, .05);
+    --mg-shadow: 0 1px 2px rgba(17, 17, 18, .04), 0 8px 24px -8px rgba(17, 17, 18, .10);
+    --mg-shadow-lg: 0 24px 60px -16px rgba(17, 17, 18, .25);
 
     --mg-ease: cubic-bezier(.2, .7, .2, 1);
     --mg-fast: 150ms;
 }
 
 .dark {
-    --mg-brand: #2dd4bf;
-    --mg-brand-strong: #5eead4;
-    --mg-brand-soft: rgba(45, 212, 191, .12);
-    --mg-brand-ring: rgba(45, 212, 191, .35);
-    --mg-accent: #fbbf24;
+    --mg-brand: #ff7a00;
+    --mg-brand-strong: #ff9a3d;
+    --mg-brand-soft: rgba(255, 122, 0, .12);
+    --mg-brand-ring: rgba(255, 122, 0, .35);
+    --mg-accent: #ffb35c;
 
-    --mg-canvas: #0a1120;
-    --mg-surface: #111a2c;
-    --mg-surface-2: #162036;
-    --mg-surface-hover: #1a2640;
-    --mg-border: rgba(148, 163, 184, .12);
-    --mg-border-strong: rgba(148, 163, 184, .22);
+    --mg-canvas: #0a0a0b;
+    --mg-surface: #141415;
+    --mg-surface-2: #1b1b1d;
+    --mg-surface-hover: #231c17;
+    --mg-border: rgba(255, 255, 255, .09);
+    --mg-border-strong: rgba(255, 255, 255, .19);
 
-    --mg-text: #e6ebf2;
-    --mg-text-2: #c3cddb;
-    --mg-muted: #8a99af;
+    --mg-text: #f5f4f2;
+    --mg-text-2: #cfccc8;
+    --mg-muted: #9d9892;
 
-    --mg-side: #0c1424;
-    --mg-side-2: #111b2e;
+    --mg-side: #0a0a0b;
+    --mg-side-2: #111112;
 
     --mg-shadow-sm: 0 1px 2px rgba(0, 0, 0, .30);
     --mg-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 10px 30px -10px rgba(0, 0, 0, .45);
@@ -96,7 +96,7 @@ select,
     background-color: var(--mg-canvas) !important;
     background-image:
         radial-gradient(900px 420px at 100% -10%, var(--mg-brand-soft), transparent 70%),
-        radial-gradient(700px 360px at 0% -10%, rgba(59, 130, 246, .06), transparent 70%) !important;
+        radial-gradient(700px 360px at 0% -10%, rgb(var(--k-ember) / .06), transparent 70%) !important;
     background-attachment: fixed !important;
     color: var(--mg-text);
     -webkit-font-smoothing: antialiased;
@@ -161,7 +161,7 @@ select,
 
 .fi-sidebar {
     background:
-        radial-gradient(420px 260px at 50% -40px, rgba(45, 212, 191, .10), transparent 70%),
+        radial-gradient(420px 260px at 50% -40px, rgb(var(--k-brand) / .10), transparent 70%),
         linear-gradient(180deg, var(--mg-side) 0%, var(--mg-side-2) 100%) !important;
     border-inline-end: 1px solid var(--mg-side-border) !important;
     box-shadow: none !important;
@@ -186,7 +186,7 @@ select,
         margin-inline-start: .75rem;
         border-radius: var(--mg-r-xl);
         border: 1px solid var(--mg-side-border) !important;
-        box-shadow: 0 24px 48px -20px rgba(2, 6, 23, .55) !important;
+        box-shadow: 0 24px 48px -20px rgb(var(--k-shade) / .55) !important;
         overflow: hidden;
     }
 }
@@ -250,7 +250,7 @@ select,
 
 .fi-sidebar-item > a:hover,
 .fi-sidebar-item > a:focus-visible {
-    background: rgba(148, 163, 184, .08) !important;
+    background: rgb(var(--k-line) / .08) !important;
 }
 
 .fi-sidebar-item > a:hover .fi-sidebar-item-icon,
@@ -260,10 +260,10 @@ select,
 
 .fi-sidebar-item-active > a {
     background: var(--mg-side-active) !important;
-    box-shadow: inset 0 0 0 1px rgba(45, 212, 191, .16) !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--k-brand) / .16) !important;
 }
 
-/* small teal bar on the reading-start edge of the active item */
+/* small orange bar on the reading-start edge of the active item */
 .fi-sidebar-item-active > a::after {
     content: "";
     position: absolute;
@@ -599,7 +599,7 @@ button[role="switch"][aria-checked="true"] {
 }
 
 .fi-modal-close-overlay {
-    background: rgba(2, 6, 23, .55) !important;
+    background: rgb(var(--k-shade) / .55) !important;
     backdrop-filter: blur(4px);
 }
 
@@ -641,7 +641,7 @@ button[role="switch"][aria-checked="true"] {
     position: absolute;
     inset: 0 0 auto 0;
     height: 3px;
-    background: var(--status-gradient, linear-gradient(90deg, var(--mg-brand), #38bdf8));
+    background: var(--status-gradient, linear-gradient(90deg, var(--mg-brand), rgb(var(--k-glow))));
 }
 
 .fi-wi-stats-overview-stat::after {
@@ -652,7 +652,7 @@ button[role="switch"][aria-checked="true"] {
     top: -70px;
     inset-inline-end: -50px;
     border-radius: 999px;
-    background: var(--status-gradient, linear-gradient(135deg, var(--mg-brand), #38bdf8));
+    background: var(--status-gradient, linear-gradient(135deg, var(--mg-brand), rgb(var(--k-glow))));
     opacity: .08;
     filter: blur(8px);
     pointer-events: none;
@@ -689,7 +689,7 @@ button[role="switch"][aria-checked="true"] {
 }
 
 /* status colors used by RequestsStatusOverview */
-.requests-status-card-total       { --status-color: #64748b; --status-gradient: linear-gradient(90deg, #475569, #94a3b8); }
+.requests-status-card-total       { --status-color: rgb(var(--k-mute-low)); --status-gradient: linear-gradient(90deg, #475569, rgb(var(--k-mute))); }
 .requests-status-card-new         { --status-color: #2563eb; --status-gradient: linear-gradient(90deg, #2563eb, #38bdf8); }
 .requests-status-card-pending     { --status-color: #d97706; --status-gradient: linear-gradient(90deg, #f59e0b, #fcd34d); }
 .requests-status-card-approved    { --status-color: #16a34a; --status-gradient: linear-gradient(90deg, #16a34a, #4ade80); }
@@ -709,7 +709,7 @@ button[role="switch"][aria-checked="true"] {
 .dark .requests-status-card-approved    { --status-color: #4ade80; }
 .dark .requests-status-card-delivered   { --status-color: #2dd4bf; }
 .dark .requests-status-card-paused,
-.dark .requests-status-card-total       { --status-color: #94a3b8; }
+.dark .requests-status-card-total       { --status-color: rgb(var(--k-mute)); }
 .dark .requests-status-card-rejected    { --status-color: #f87171; }
 .dark .requests-status-card-ticket      { --status-color: #fb923c; }
 .dark .requests-status-card-not-found   { --status-color: #facc15; }
@@ -723,8 +723,8 @@ button[role="switch"][aria-checked="true"] {
 
 .fi-simple-layout {
     background:
-        radial-gradient(600px 400px at 15% 10%, rgba(45, 212, 191, .16), transparent 70%),
-        radial-gradient(600px 400px at 85% 90%, rgba(59, 130, 246, .12), transparent 70%),
+        radial-gradient(600px 400px at 15% 10%, rgb(var(--k-brand) / .16), transparent 70%),
+        radial-gradient(600px 400px at 85% 90%, rgb(var(--k-ember) / .12), transparent 70%),
         var(--mg-canvas) !important;
 }
 
@@ -755,7 +755,7 @@ button[role="switch"][aria-checked="true"] {
     }
 
     .fi-sidebar-close-overlay {
-        background: rgba(2, 6, 23, .55) !important;
+        background: rgb(var(--k-shade) / .55) !important;
         backdrop-filter: blur(3px);
     }
 }

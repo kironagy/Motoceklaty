@@ -17,12 +17,12 @@
     @endphp
 
     <style>
-        .at { --at-grad: linear-gradient(135deg, #2563eb, #7c3aed); --at-blue: #2563eb; --at-amber: #d97706;
+        .at { --at-grad: linear-gradient(135deg, rgb(var(--k-act-btn)), rgb(var(--k-act-btn-2))); --at-blue: rgb(var(--k-act-text)); --at-amber: #d97706;
               --at-card: #fff; --at-line: #e5e7eb; --at-soft: #f8fafc; --at-text: #111827; --at-muted: #6b7280;
               --at-green: #10b981; --at-red: #ef4444; --at-black: #111827; --at-black-ring: transparent; --at-vac: #60a5fa;
               --at-shadow: 0 12px 30px rgba(15,23,42,.08); }
-        .dark .at { --at-amber: #fbbf24; --at-card: #1C293E; --at-line: rgba(255,255,255,.08); --at-soft: rgba(255,255,255,.04);
-              --at-text: #f8fafc; --at-muted: rgba(229,231,235,.6); --at-black: #020617; --at-black-ring: rgba(255,255,255,.35);
+        .dark .at { --at-blue: rgb(var(--k-act-text-dark)); --at-amber: #fbbf24; --at-card: rgb(var(--k-panel)); --at-line: rgba(255,255,255,.08); --at-soft: rgba(255,255,255,.04);
+              --at-text: #f8fafc; --at-muted: rgba(229,231,235,.6); --at-black: rgb(var(--k-shade)); --at-black-ring: rgba(255,255,255,.35);
               --at-shadow: 0 18px 45px rgba(0,0,0,.35); }
 
         .at-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; justify-content: space-between; }
@@ -35,10 +35,10 @@
         .at-search, .at-sort { height: 2.6rem; border-radius: 12px; border: 1px solid var(--at-line); background-color: var(--at-card); color: var(--at-text); font-size: .875rem; padding: 0 .8rem; box-shadow: var(--at-shadow); outline: none; }
         .at-search { width: 13rem; }
         .at-sort { padding-inline-end: 2.4rem; background-repeat: no-repeat; background-position: left .7rem center; }
-        .at-search:focus, .at-sort:focus { border-color: var(--at-blue); box-shadow: 0 0 0 3px rgba(37,99,235,.2); }
+        .at-search:focus, .at-sort:focus { border-color: var(--at-blue); box-shadow: 0 0 0 3px rgb(var(--k-act) / .2); }
         .at-seg { display: inline-flex; padding: .25rem; border-radius: 12px; background: var(--at-card); border: 1px solid var(--at-line); box-shadow: var(--at-shadow); }
         .at-seg button { border: 0; background: transparent; color: var(--at-muted); font-weight: 700; font-size: .82rem; padding: .45rem .85rem; border-radius: 9px; cursor: pointer; }
-        .at-seg button.on { background: var(--at-grad); color: #fff; box-shadow: 0 6px 16px rgba(37,99,235,.3); }
+        .at-seg button.on { background: var(--at-grad); color: #fff; box-shadow: 0 6px 16px rgb(var(--k-act) / .3); }
 
         .at-legend { display: flex; flex-wrap: wrap; gap: .9rem; font-size: .76rem; color: var(--at-muted); margin-top: .9rem; }
         .at-legend span { display: inline-flex; align-items: center; gap: .35rem; }
@@ -46,8 +46,8 @@
         .at-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 1rem; margin-top: 1rem; }
         .at-card { position: relative; text-align: right; background: var(--at-card); border: 1px solid var(--at-line); border-radius: 20px; padding: 1.1rem 1.1rem 1rem;
                    box-shadow: var(--at-shadow); cursor: pointer; transition: border-color .15s, transform .15s; width: 100%; font: inherit; color: inherit; }
-        .at-card:hover { border-color: rgba(37,99,235,.55); transform: translateY(-2px); }
-        .at-card:focus-visible { outline: 3px solid rgba(37,99,235,.5); outline-offset: 2px; }
+        .at-card:hover { border-color: rgb(var(--k-act) / .55); transform: translateY(-2px); }
+        .at-card:focus-visible { outline: 3px solid rgb(var(--k-act) / .5); outline-offset: 2px; }
 
         .at-head { display: flex; align-items: center; gap: .8rem; }
         /* ring = on-time share; the avatar sits inside it */

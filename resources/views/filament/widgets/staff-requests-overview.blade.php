@@ -118,9 +118,9 @@
         .mg-rank-oldbtn svg { width: 16px; height: 16px; flex: none; }
         .mg-rank-oldbtn b { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: #f59e0b; color: #1e1b16; font-size: 13px; text-align: center; }
         .mg-rank-oldbtn:hover { background: rgba(245,158,11,.18); border-color: rgba(245,158,11,.65); }
-        .mg-rank-oldbtn.on { border-color: rgba(20,184,166,.5); background: rgba(20,184,166,.12); color: #0f766e; }
-        .dark .mg-rank-oldbtn.on { color: #5eead4; }
-        .mg-rank-oldbtn.on b { background: #2dd4bf; }
+        .mg-rank-oldbtn.on { border-color: rgb(var(--k-hot) / .5); background: rgb(var(--k-hot) / .12); color: rgb(var(--k-deeper)); }
+        .dark .mg-rank-oldbtn.on { color: rgb(var(--k-brand-soft)); }
+        .mg-rank-oldbtn.on b { background: rgb(var(--k-brand)); }
         [x-cloak] { display: none !important; }
         .staff-total {
             text-align: center;
@@ -183,7 +183,7 @@
 
         .staff-stat.new {
             color:#2563eb;
-            background:rgba(37,99,235,.11)
+            background:rgb(var(--k-act) / .11)
         }
 
         .staff-stat.pending {
@@ -257,7 +257,7 @@
             background: #fff;
 
             box-shadow:
-                0 12px 25px rgba(37,99,235,.18);
+                0 12px 25px rgb(var(--k-act) / .18);
         }
 
         .staff-eye-btn svg {
@@ -329,7 +329,7 @@
 
             border-radius: 16px;
 
-            background: rgba(37,99,235,.10);
+            background: rgb(var(--k-act) / .10);
 
             color: #2563eb;
         }

@@ -41,8 +41,8 @@ class RequestsByTypeOverview extends Widget
     ];
 
     public const TYPES = [
-        'normal' => ['label' => 'الطلبات الأساسية', 'icon' => 'heroicon-o-clipboard-document-list', 'accent' => '#4f46e5'],
-        'bot' => ['label' => 'طلبات البوت', 'icon' => 'heroicon-o-chat-bubble-left-right', 'accent' => '#0891b2'],
+        'normal' => ['label' => 'الطلبات الأساسية', 'icon' => 'heroicon-o-clipboard-document-list', 'accent' => 'rgb(var(--k-brand))'],
+        'bot' => ['label' => 'طلبات البوت', 'icon' => 'heroicon-o-chat-bubble-left-right', 'accent' => 'rgb(var(--k-brand-soft))'],
     ];
 
     public static function canView(): bool

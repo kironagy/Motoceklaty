@@ -1,21 +1,21 @@
 <x-filament-widgets::widget>
     <style>
-        .rq { direction: rtl; --rq-ink: #0f172a; --rq-muted: #64748b; --rq-card: rgba(255, 255, 255, .78); --rq-line: rgba(148, 163, 184, .22); --rq-soft: #f8fafc; }
-        .dark .rq { --rq-ink: #f1f5f9; --rq-muted: #94a3b8; --rq-card: rgba(15, 23, 42, .72); --rq-line: rgba(148, 163, 184, .14); --rq-soft: rgba(30, 41, 59, .6); }
+        .rq { direction: rtl; --rq-ink: rgb(var(--k-coal)); --rq-muted: rgb(var(--k-mute-low)); --rq-card: rgba(255, 255, 255, .78); --rq-line: rgba(148, 163, 184, .22); --rq-soft: #f8fafc; }
+        .dark .rq { --rq-ink: #f1f5f9; --rq-muted: rgb(var(--k-mute)); --rq-card: rgb(var(--k-panel) / .8); --rq-line: rgb(var(--k-line) / .09); --rq-soft: rgb(var(--k-panel-2) / .7); }
 
         .rq-shell { position: relative; overflow: hidden; border-radius: 28px; padding: 22px; background:
-            radial-gradient(900px 260px at 100% -10%, rgba(99, 102, 241, .16), transparent 60%),
-            radial-gradient(700px 240px at -10% 110%, rgba(6, 182, 212, .14), transparent 60%),
-            linear-gradient(180deg, #fbfcff, #f4f6fb); border: 1px solid var(--rq-line); }
+            radial-gradient(900px 260px at 100% -10%, rgb(var(--k-badge) / .16), transparent 60%),
+            radial-gradient(700px 240px at -10% 110%, rgb(var(--k-ember) / .14), transparent 60%),
+            linear-gradient(180deg, rgb(var(--k-paper)), rgb(var(--k-paper))); border: 1px solid var(--rq-line); }
         .dark .rq-shell { background:
-            radial-gradient(900px 260px at 100% -10%, rgba(99, 102, 241, .22), transparent 60%),
-            radial-gradient(700px 240px at -10% 110%, rgba(6, 182, 212, .16), transparent 60%),
-            linear-gradient(180deg, #0b1120, #0f172a); }
+            radial-gradient(900px 260px at 100% -10%, rgb(var(--k-badge) / .22), transparent 60%),
+            radial-gradient(700px 240px at -10% 110%, rgb(var(--k-ember) / .16), transparent 60%),
+            linear-gradient(180deg, rgb(var(--k-night)), rgb(var(--k-night))); }
 
         .rq-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
         .rq-title { display: flex; align-items: center; gap: 12px; }
-        .rq-badge { width: 46px; height: 46px; border-radius: 16px; display: grid; place-items: center; color: #fff;
-            background: linear-gradient(135deg, #6366f1, #06b6d4); box-shadow: 0 10px 24px rgba(99, 102, 241, .35); }
+        .rq-badge { width: 46px; height: 46px; border-radius: 16px; display: grid; place-items: center; color: rgb(var(--k-badge-ink));
+            background: linear-gradient(135deg, rgb(var(--k-badge)), rgb(var(--k-badge-2))); box-shadow: 0 10px 24px rgb(var(--k-badge) / .35); }
         .rq-badge svg { width: 24px; height: 24px; }
         .rq-title h2 { margin: 0; font-size: 20px; font-weight: 900; color: var(--rq-ink); letter-spacing: -.01em; }
         .rq-title p { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--rq-muted); }
@@ -24,7 +24,7 @@
         .rq-month-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--rq-muted); }
         .rq-month-top b { color: var(--rq-ink); font-size: 14px; }
         .rq-track { margin-top: 8px; height: 8px; border-radius: 99px; background: var(--rq-line); overflow: hidden; }
-        .rq-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #06b6d4, #6366f1); }
+        .rq-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, rgb(var(--k-badge-2)), rgb(var(--k-badge))); }
 
         .rq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
         @media (max-width: 1100px) { .rq-grid { grid-template-columns: 1fr; } }
@@ -32,11 +32,12 @@
         .rq-card { border-radius: 24px; padding: 18px; background: var(--rq-card); border: 1px solid var(--rq-line); backdrop-filter: blur(10px);
             box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 18px 40px -24px rgba(15, 23, 42, .35); }
 
+        .dark .rq-card { box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 18px 40px -24px #000; }
         .rq-card-top { display: flex; align-items: center; gap: 18px; }
         .rq-donut { --size: 118px; flex: none; width: var(--size); height: var(--size); border-radius: 50%; display: grid; place-items: center; position: relative; transition: transform .4s ease; }
         .rq-card:hover .rq-donut { transform: rotate(-8deg) scale(1.03); }
         .rq-donut::after { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: #fff; box-shadow: inset 0 2px 10px rgba(15, 23, 42, .08); }
-        .dark .rq-donut::after { background: #0f172a; }
+        .dark .rq-donut::after { background: rgb(var(--k-coal)); }
         .rq-donut-in { position: relative; z-index: 1; text-align: center; transition: transform .4s ease; }
         .rq-card:hover .rq-donut-in { transform: rotate(8deg); }
         .rq-donut-in strong { display: block; font-size: 30px; line-height: 1; font-weight: 900; color: var(--rq-ink); }

@@ -11,7 +11,7 @@
     $statusLabel = DeliveryResource::STATUS_LABELS[$status] ?? $status;
     $hues = [
         'success' => '#22c55e', 'warning' => '#f59e0b', 'danger' => '#ef4444',
-        'info' => '#38bdf8', 'primary' => '#2dd4bf', 'gray' => '#94a3b8',
+        'info' => '#38bdf8', 'primary' => 'rgb(var(--k-brand))', 'gray' => 'rgb(var(--k-mute))',
     ];
     // every status => its colour, so the review section follows the status picked in the form
     $statusHues = array_map(fn ($c) => $hues[$c] ?? $hues['gray'], DeliveryResource::STATUS_COLORS);
@@ -129,7 +129,7 @@
                 a.href = '#';
                 a.className = 'mg-rq-step';
                 a.style.setProperty('--i', i);
-                a.style.setProperty('--h', getComputedStyle(s).getPropertyValue('--h').trim() || '#2dd4bf');
+                a.style.setProperty('--h', getComputedStyle(s).getPropertyValue('--h').trim() || 'rgb(var(--k-brand))');
                 a.innerHTML = '<span class="mg-rq-ring"><svg class="mg-rq-ring-svg" viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="15"></circle><circle class="fill" cx="18" cy="18" r="15"></circle></svg>'
                     + (icon ? icon.outerHTML : '') + '</span><span class="mg-rq-step-txt"><b></b><small></small></span>';
                 a.querySelector('b').textContent = s.querySelector(':scope > header .fi-section-header-heading').textContent.trim();
@@ -159,7 +159,7 @@
             rail.querySelectorAll('.mg-rq-step').forEach((a) => {
                 if (! document.contains(a._section)) { rail.dataset.count = ''; return; }
                 const p = pct(a._section);
-                a.style.setProperty('--h', getComputedStyle(a._section).getPropertyValue('--h').trim() || '#2dd4bf');
+                a.style.setProperty('--h', getComputedStyle(a._section).getPropertyValue('--h').trim() || 'rgb(var(--k-brand))');
                 a.querySelector('small').textContent = p === null ? '—' : p === 100 ? 'كامل ✓' : p + '%';
                 a.querySelector('.fill').style.strokeDashoffset = 94.25 * (1 - (p ?? 0) / 100);
                 a.classList.toggle('done', p === 100);

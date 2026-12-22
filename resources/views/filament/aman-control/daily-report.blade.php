@@ -1,8 +1,8 @@
 <x-filament-widgets::widget>
 <style>
-    .adr { direction: rtl; --navy:#0f172a; --navy2:#1e293b; --o:rgb(var(--primary-500)); --o2:rgb(var(--primary-400)); --ink:#0f172a; --mut:rgb(var(--gray-500)); --line:rgba(var(--gray-400),.22); --card:#fff; --soft:#f1f5f9; --bar:#334155; }
-    .dark .adr { --o:rgb(var(--primary-400)); --o2:rgb(var(--primary-300)); --ink:rgb(var(--gray-50)); --mut:rgb(var(--gray-400)); --line:rgba(255,255,255,.08); --card:#121a2c; --soft:rgba(255,255,255,.04); --bar:#475569; }
-    .dark .adr-hero { background: radial-gradient(70% 120% at 0% 0%, rgba(var(--primary-500),.14) 0%, rgba(var(--primary-500),0) 60%), linear-gradient(135deg, #1c2438 0%, #161e31 100%); }
+    .adr { direction: rtl; --navy:rgb(var(--k-night)); --navy2:rgb(var(--k-warm)); --o:rgb(var(--primary-500)); --o2:rgb(var(--primary-400)); --ink:#0f172a; --mut:rgb(var(--gray-500)); --line:rgba(var(--gray-400),.22); --card:#fff; --soft:#f1f5f9; --bar:#334155; }
+    .dark .adr { --o:rgb(var(--primary-400)); --o2:rgb(var(--primary-300)); --ink:rgb(var(--gray-50)); --mut:rgb(var(--gray-400)); --line:rgba(255,255,255,.08); --card:rgb(var(--k-panel)); --soft:rgba(255,255,255,.04); --bar:#475569; }
+    .dark .adr-hero { background: radial-gradient(70% 120% at 0% 0%, rgba(var(--primary-500),.14) 0%, rgba(var(--primary-500),0) 60%), linear-gradient(135deg, rgb(var(--k-warm)) 0%, rgb(var(--k-warm)) 100%); }
     .adr-hero { position:relative; overflow:hidden; border-radius:28px; padding:26px 28px; color:#fff;
         background: radial-gradient(70% 120% at 0% 0%, rgba(var(--primary-500),.16) 0%, rgba(var(--primary-500),0) 60%), linear-gradient(135deg, #0f172a 0%, #151e33 60%, #1e293b 100%);
         border:1px solid rgba(255,255,255,.06); box-shadow: 0 22px 50px rgba(15,23,42,.35); }

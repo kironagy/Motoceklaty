@@ -54,7 +54,7 @@
         .tb-person { background: var(--tb-card); border: 1px solid var(--tb-line); border-radius: 16px; overflow: hidden; }
         .tb-person > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: .9rem 1rem; }
         .tb-person > summary::-webkit-details-marker { display: none; }
-        .tb-avatar { width: 2.4rem; height: 2.4rem; border-radius: 999px; display: grid; place-items: center; font-weight: 800; background: rgba(59,130,246,.15); color: #2563eb; }
+        .tb-avatar { width: 2.4rem; height: 2.4rem; border-radius: 999px; display: grid; place-items: center; font-weight: 800; background: rgba(255,122,0,.16); color: var(--mg-brand); }
         .tb-name { font-weight: 800; font-size: 1rem; flex: 1; min-width: 8rem; }
         .tb-counts { display: flex; gap: .4rem; font-size: .75rem; font-weight: 700; }
         .tb-counts span { padding: .2rem .55rem; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -70,7 +70,7 @@
         .tb-note small { display: block; font-size: .7rem; font-weight: 800; color: var(--tb-muted); margin-bottom: .15rem; }
         .tb-files { display: flex; flex-wrap: wrap; gap: .4rem; }
         .tb-files a { display: flex; align-items: center; gap: .3rem; font-size: .72rem; text-decoration: none; color: var(--tb-text); border: 1px solid var(--tb-line); background: var(--tb-card); border-radius: 8px; padding: .2rem; padding-inline-end: .5rem; max-width: 14rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-        .tb-files a:hover { border-color: #2563eb; }
+        .tb-files a:hover { border-color: var(--mg-brand); }
         .tb-files img { width: 2.6rem; height: 2.6rem; object-fit: cover; border-radius: 6px; }
         .tb-files .ic { width: 2.6rem; height: 2.6rem; display: grid; place-items: center; font-size: 1.2rem; }
     </style>

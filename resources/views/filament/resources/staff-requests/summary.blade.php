@@ -41,12 +41,12 @@
 
 <style>
     .sr { --sr-card: #fff; --sr-line: #e5e7eb; --sr-soft: #f8fafc; --sr-text: #111827; --sr-muted: #6b7280;
-          --sr-grad: linear-gradient(135deg, #2563eb, #7c3aed); --sr-shadow: 0 12px 30px rgba(15,23,42,.08); }
-    .dark .sr { --sr-card: #1C293E; --sr-line: rgba(255,255,255,.08); --sr-soft: rgba(255,255,255,.04);
+          --sr-grad: linear-gradient(135deg, rgb(var(--k-act-btn)), rgb(var(--k-act-btn-2))); --sr-shadow: 0 12px 30px rgba(15,23,42,.08); }
+    .dark .sr { --sr-card: rgb(var(--k-panel)); --sr-line: rgba(255,255,255,.08); --sr-soft: rgba(255,255,255,.04);
           --sr-text: #f8fafc; --sr-muted: rgba(229,231,235,.6); --sr-shadow: 0 18px 45px rgba(0,0,0,.35); }
     .sr { background: var(--sr-card); border: 1px solid var(--sr-line); border-radius: 22px; box-shadow: var(--sr-shadow); overflow: hidden; }
     .sr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1.2rem 1.3rem; background:
-              radial-gradient(120% 140% at 100% 0%, rgba(37,99,235,.12), transparent 60%); }
+              radial-gradient(120% 140% at 100% 0%, rgb(var(--k-act) / .12), transparent 60%); }
     .sr-avatar { width: 3.3rem; height: 3.3rem; border-radius: 16px; display: grid; place-items: center; background: var(--sr-grad);
                  color: #fff; font-weight: 800; font-size: 1.3rem; flex: none; }
     .sr-who { flex: 1; min-width: 12rem; }

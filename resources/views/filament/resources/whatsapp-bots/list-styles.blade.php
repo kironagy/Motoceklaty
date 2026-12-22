@@ -1,6 +1,6 @@
 <style>
     .wb-card { --ink: #0f172a; --muted: #64748b; --line: rgba(148, 163, 184, .22); --soft: #f8fafc; position: relative; padding: 4px 2px 2px; }
-    .dark .wb-card { --ink: #f1f5f9; --muted: #94a3b8; --line: rgba(148, 163, 184, .14); --soft: rgba(30, 41, 59, .55); }
+    .dark .wb-card { --ink: #f1f5f9; --muted: #94a3b8; --line: rgba(148, 163, 184, .14); --soft: rgb(var(--k-line) / .05); }
     .wb-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 60px; border-radius: 18px; opacity: .9;
         background: linear-gradient(120deg, hsl(var(--hue) 85% 95%), hsl(calc(var(--hue) + 50) 85% 94%)); }
     .dark .wb-card::before { background: linear-gradient(120deg, hsl(var(--hue) 45% 18% / .7), hsl(calc(var(--hue) + 50) 45% 16% / .6)); }

@@ -1,0 +1,172 @@
+/* =====================================================================
+   The two skins of the panel (owner 2026-12-22): orange on black, and the
+   earlier blue. The button in the top bar sets data-mg-skin on <html>.
+   Every --k-* is "r g b", used as rgb(var(--k-brand) / .5). A new colour
+   gets a line in both lists; status colours are not here on purpose.
+   ===================================================================== */
+
+:root {
+    --k-brand: 255 122 0;
+    --k-brand-soft: 255 162 77;
+    --k-hot: 255 106 0;
+    --k-glow: 255 179 92;
+    --k-deep: 194 74 0;
+    --k-deeper: 163 61 0;
+    --k-ember: 255 77 0;
+    --k-peach: 255 209 163;
+    --k-act: 255 106 0;
+    --k-act-2: 255 77 0;
+    --k-act-btn: 221 85 0;
+    --k-act-btn-2: 176 63 0;
+    --k-act-text: 194 74 0;
+    --k-badge: 255 146 38;
+    --k-badge-2: 255 92 0;
+    --k-badge-ink: 20 8 0;
+    --k-ink: 20 8 0;
+    --k-line: 255 255 255;
+    --k-shade: 0 0 0;
+    --k-night: 10 10 11;
+    --k-panel: 22 22 23;
+    --k-panel-2: 32 32 34;
+    --k-warm: 28 21 18;
+    --k-coal: 17 17 18;
+    --k-mute: 163 158 152;
+    --k-mute-low: 122 117 111;
+    --k-mute-hi: 189 184 178;
+    --k-steel: 143 138 132;
+    --k-soft-text: 214 211 207;
+    --k-pale: 245 244 242;
+    --k-paper: 248 248 248;
+    --k-hover: 255 243 232;
+    --k-bubble: 122 46 4;
+    --k-bubble-text: 255 247 239;
+    --k-hero-1: 138 51 0;
+    --k-hero-2: 221 85 0;
+    --k-hero-3: 176 63 0;
+    --k-hero-4: 28 21 18;
+    --k-hero-5: 163 61 0;
+    --k-hero-6: 221 85 0;
+    --k-act-text-dark: 255 143 51;
+    --mg-ink: #140800; /* text on the brand gradient */
+    --mg-fire: linear-gradient(100deg, #ff9226, #ff7a00 45%, #ff5c00);
+    --mg-ribbon-a: #7a2400;
+    --mg-ribbon-b: #ff6a00;
+    --mg-ribbon-c: #ff9a2e;
+}
+
+html[data-mg-skin="blue"] {
+    --k-brand: 45 212 191;
+    --k-brand-soft: 94 234 212;
+    --k-hot: 20 184 166;
+    --k-glow: 56 189 248;
+    --k-deep: 13 148 136;
+    --k-deeper: 15 118 110;
+    --k-ember: 129 140 248;
+    --k-peach: 165 180 252;
+    --k-act: 37 99 235;
+    --k-act-2: 124 58 237;
+    --k-act-btn: 37 99 235;
+    --k-act-btn-2: 124 58 237;
+    --k-act-text: 37 99 235;
+    --k-badge: 99 102 241;
+    --k-badge-2: 6 182 212;
+    --k-badge-ink: 255 255 255;
+    --k-ink: 4 32 29;
+    --k-line: 148 163 184;
+    --k-shade: 2 6 23;
+    --k-night: 11 19 36;
+    --k-panel: 24 34 53;
+    --k-panel-2: 30 41 59;
+    --k-warm: 19 33 59;
+    --k-coal: 15 23 42;
+    --k-mute: 148 163 184;
+    --k-mute-low: 100 116 139;
+    --k-mute-hi: 169 184 205;
+    --k-steel: 126 144 170;
+    --k-soft-text: 203 213 225;
+    --k-pale: 232 238 246;
+    --k-paper: 244 246 251;
+    --k-hover: 239 246 255;
+    --k-bubble: 3 105 161;
+    --k-bubble-text: 236 254 255;
+    --k-hero-1: 79 70 229;
+    --k-hero-2: 8 145 178;
+    --k-hero-3: 16 185 129;
+    --k-hero-4: 55 48 163;
+    --k-hero-5: 14 116 144;
+    --k-hero-6: 4 120 87;
+    --k-act-text-dark: 96 165 250;
+    --mg-ink: #04201d;
+    --mg-fire: linear-gradient(100deg, #5eead4, #2dd4bf 45%, #38bdf8);
+    --mg-ribbon-a: #1e3a8a;
+    --mg-ribbon-b: #0ea5e9;
+    --mg-ribbon-c: #2dd4bf;
+
+    /* Filament's own scales */
+    --primary-50: 240, 253, 250; --primary-100: 204, 251, 241; --primary-200: 153, 246, 228; --primary-300: 94, 234, 212; --primary-400: 45, 212, 191; --primary-500: 20, 184, 166; --primary-600: 13, 148, 136; --primary-700: 15, 118, 110; --primary-800: 17, 94, 89; --primary-900: 19, 78, 74; --primary-950: 4, 47, 46;
+    --gray-50: 250, 250, 250; --gray-100: 244, 244, 245; --gray-200: 228, 228, 231; --gray-300: 212, 212, 216; --gray-400: 161, 161, 170; --gray-500: 113, 113, 122; --gray-600: 82, 82, 91; --gray-700: 63, 63, 70; --gray-800: 39, 39, 42; --gray-900: 24, 24, 27; --gray-950: 9, 9, 11;
+    --warning-50: 255, 251, 235; --warning-100: 254, 243, 199; --warning-200: 253, 230, 138; --warning-300: 252, 211, 77; --warning-400: 251, 191, 36; --warning-500: 245, 158, 11; --warning-600: 217, 119, 6; --warning-700: 180, 83, 9; --warning-800: 146, 64, 14; --warning-900: 120, 53, 15; --warning-950: 69, 26, 3;
+
+    --mg-brand: #0d9488;
+    --mg-brand-strong: #0f766e;
+    --mg-brand-soft: rgba(13, 148, 136, .10);
+    --mg-brand-ring: rgba(13, 148, 136, .35);
+    --mg-accent: #f59e0b;
+    --mg-canvas: #f4f6fa;
+    --mg-surface: #ffffff;
+    --mg-surface-2: #f8fafc;
+    --mg-surface-hover: #f1f5f9;
+    --mg-border: #e3e8ef;
+    --mg-border-strong: #cfd8e3;
+    --mg-text: #0f172a;
+    --mg-text-2: #334155;
+    --mg-muted: #5b6b82;
+    --mg-side: #0e1729;
+    --mg-side-2: #131f36;
+    --mg-side-border: rgba(148, 163, 184, .10);
+    --mg-side-text: #c3cddb;
+    --mg-side-muted: #7f8ea6;
+    --mg-side-active: rgba(45, 212, 191, .12);
+    --mg-side-active-text: #5eead4;
+    --mg-shadow-sm: 0 1px 2px rgba(15, 23, 42, .04), 0 1px 3px rgba(15, 23, 42, .05);
+    --mg-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -8px rgba(15, 23, 42, .10);
+    --mg-shadow-lg: 0 24px 60px -16px rgba(15, 23, 42, .25);
+}
+
+html.dark[data-mg-skin="blue"] {
+    --mg-brand: #2dd4bf;
+    --mg-brand-strong: #5eead4;
+    --mg-brand-soft: rgba(45, 212, 191, .12);
+    --mg-brand-ring: rgba(45, 212, 191, .35);
+    --mg-accent: #fbbf24;
+    --mg-canvas: #0a1120;
+    --mg-surface: #111a2c;
+    --mg-surface-2: #162036;
+    --mg-surface-hover: #1a2640;
+    --mg-border: rgba(148, 163, 184, .12);
+    --mg-border-strong: rgba(148, 163, 184, .22);
+    --mg-text: #e6ebf2;
+    --mg-text-2: #c3cddb;
+    --mg-muted: #8a99af;
+    --mg-side: #0c1424;
+    --mg-side-2: #111b2e;
+    --mg-shadow-sm: 0 1px 2px rgba(0, 0, 0, .30);
+    --mg-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 10px 30px -10px rgba(0, 0, 0, .45);
+    --mg-shadow-lg: 0 30px 70px -20px rgba(0, 0, 0, .65);
+}
+
+/* the blue skin keeps its sidebar hues */
+html[data-mg-skin="blue"] .fi-sidebar-item:nth-child(7n+1) { --h: #2dd4bf; }
+html[data-mg-skin="blue"] .fi-sidebar-item:nth-child(7n+2) { --h: #38bdf8; }
+html[data-mg-skin="blue"] .fi-sidebar-item:nth-child(7n+3) { --h: #a78bfa; }
+html[data-mg-skin="blue"] .fi-sidebar-item:nth-child(7n+4) { --h: #fbbf24; }
+html[data-mg-skin="blue"] .fi-sidebar-item:nth-child(7n+5) { --h: #fb7185; }
+html[data-mg-skin="blue"] .fi-sidebar-item:nth-child(7n+6) { --h: #a3e635; }
+html[data-mg-skin="blue"] .fi-sidebar-item:nth-child(7n+7) { --h: #fb923c; }
+html[data-mg-skin="blue"] .fi-sidebar-group:nth-child(4n+1) { --g: #2dd4bf; }
+html[data-mg-skin="blue"] .fi-sidebar-group:nth-child(4n+3) { --g: #a78bfa; }
+html[data-mg-skin="blue"] .fi-sidebar-group:nth-child(4n+4) { --g: #38bdf8; }
+
+/* the logo changes with the skin; a showroom's own logo has another src and stays */
+html[data-mg-skin="blue"] .fi-logo[src*="motogate-orange-on-dark"] { content: url("/images/motogate-blue-on-dark.png"); }
+html[data-mg-skin="blue"] .fi-logo[src*="motogate-orange-on-light"] { content: url("/images/motogate-blue-on-light.png"); }

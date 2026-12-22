@@ -19,7 +19,7 @@
 
 .mg-rank-card {
     --r: var(--mg-brand);
-    --r2: #38bdf8;
+    --r2: rgb(var(--k-glow));
     position: relative;
     isolation: isolate;
     overflow: hidden;

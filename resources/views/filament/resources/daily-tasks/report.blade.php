@@ -7,7 +7,7 @@
     @endphp
     <style>
         .rp { --rp-card: #fff; --rp-line: #e5e7eb; --rp-soft: #f8fafc; --rp-text: #111827; --rp-muted: #6b7280; --rp-shadow: 0 12px 30px rgba(15,23,42,.08); }
-        .dark .rp { --rp-card: #1C293E; --rp-line: rgba(255,255,255,.08); --rp-soft: rgba(255,255,255,.04); --rp-text: #f8fafc; --rp-muted: rgba(229,231,235,.6); --rp-shadow: 0 18px 45px rgba(0,0,0,.35); }
+        .dark .rp { --rp-card: rgb(var(--k-panel)); --rp-line: rgba(255,255,255,.08); --rp-soft: rgba(255,255,255,.04); --rp-text: #f8fafc; --rp-muted: rgba(229,231,235,.6); --rp-shadow: 0 18px 45px rgba(0,0,0,.35); }
         .rp { display: grid; gap: 1rem; }
         .rp-card { background: var(--rp-card); border: 1px solid var(--rp-line); border-radius: 20px; padding: 1.1rem 1.2rem; box-shadow: var(--rp-shadow); color: var(--rp-text); }
         .rp-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }

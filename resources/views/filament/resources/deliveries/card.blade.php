@@ -32,7 +32,7 @@
 @once
 <style>
     .dc { --dc-card: #fff; --dc-line: #eef0f4; --dc-soft: #f6f7fb; --dc-text: #0f172a; --dc-muted: #64748b; }
-    .dark .dc { --dc-card: #182235; --dc-line: rgba(255,255,255,.07); --dc-soft: rgba(255,255,255,.04); --dc-text: #f1f5f9; --dc-muted: rgba(226,232,240,.6); }
+    .dark .dc { --dc-card: rgb(var(--k-panel)); --dc-line: rgba(255,255,255,.07); --dc-soft: rgba(255,255,255,.04); --dc-text: #f1f5f9; --dc-muted: rgba(226,232,240,.6); }
     .dc { position: relative; display: grid; gap: .85rem; color: var(--dc-text); flex: 1; width: 100%; min-width: 0; }
     .dc-hero { position: relative; display: flex; align-items: stretch; gap: .8rem; padding: .85rem; border-radius: 18px; overflow: hidden;
                background: linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, transparent), color-mix(in srgb, var(--c) 4%, transparent) 70%); }

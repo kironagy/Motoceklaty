@@ -76,7 +76,7 @@
 
 /* ---------- a ticket per row ---------- */
 .fi-resource-deliveries .fi-ta-row {
-    --st: #64748b;
+    --st: rgb(var(--k-mute-low));
     background: transparent !important;
     animation: mg-tk-in .65s var(--mg-ease) both;
     transition: transform .4s var(--mg-ease), filter .4s var(--mg-ease) !important;
@@ -87,7 +87,7 @@
 .fi-resource-deliveries .fi-ta-row:has(.fi-badge.fi-color-warning) { --st: #f59e0b; }
 .fi-resource-deliveries .fi-ta-row:has(.fi-badge.fi-color-danger)  { --st: #ef4444; }
 .fi-resource-deliveries .fi-ta-row:has(.fi-badge.fi-color-info)    { --st: #38bdf8; }
-.fi-resource-deliveries .fi-ta-row:has(.fi-badge.fi-color-primary) { --st: #2dd4bf; }
+.fi-resource-deliveries .fi-ta-row:has(.fi-badge.fi-color-primary) { --st: rgb(var(--k-brand)); }
 .fi-resource-deliveries .fi-ta-row:has(.fi-badge.fi-color-gray)    { --st: #94a3b8; }
 
 /* rows fly in one after the other (again on every page and filter) */
@@ -391,7 +391,7 @@
 .fi-resource-deliveries .fi-ta-row .fi-badge.fi-color-warning { --b: #f59e0b; }
 .fi-resource-deliveries .fi-ta-row .fi-badge.fi-color-danger  { --b: #ef4444; }
 .fi-resource-deliveries .fi-ta-row .fi-badge.fi-color-info    { --b: #38bdf8; }
-.fi-resource-deliveries .fi-ta-row .fi-badge.fi-color-primary { --b: #2dd4bf; }
+.fi-resource-deliveries .fi-ta-row .fi-badge.fi-color-primary { --b: rgb(var(--k-brand)); }
 .fi-resource-deliveries .fi-ta-row .fi-badge.fi-color-gray    { --b: #94a3b8; }
 
 /* ---------- motion ---------- */

@@ -5,10 +5,10 @@
 --}}
 <style>
     .mg-up { position: absolute; inset-inline: 0; bottom: 0; z-index: 5; padding: 6px 10px 8px; pointer-events: none;
-        background: linear-gradient(to top, rgba(2, 6, 23, .85), rgba(2, 6, 23, 0)); border-radius: 0 0 .5em .5em; }
+        background: linear-gradient(to top, rgb(var(--k-shade) / .85), rgb(var(--k-shade) / 0)); border-radius: 0 0 .5em .5em; }
     .mg-up-txt { display: flex; justify-content: space-between; color: #fff; font-size: 12px; font-weight: 800; margin-bottom: 4px; }
     .mg-up-track { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .25); overflow: hidden; }
-    .mg-up-fill { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #14b8a6, #2dd4bf); transition: width .2s; }
+    .mg-up-fill { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, rgb(var(--k-hot)), rgb(var(--k-brand))); transition: width .2s; }
 </style>
 <script>
     (() => {
