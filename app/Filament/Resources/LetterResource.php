@@ -99,8 +99,8 @@ protected static function isSuperAdmin(): bool
             static::singleChoice('payment_type', 'طريقة البيع', Letter::PAYMENT_TYPES)->columnSpanFull(),
             Forms\Components\TextInput::make('withdrawal_number')->label('رقم السحبة')->maxLength(255)->visible($installment),
             Forms\Components\TextInput::make('withdrawn_amount')->label('المبلغ المسحوب')->numeric()->minValue(0)->maxValue(99999999)->suffix('جنيه')->visible($installment),
-            static::singleChoice('fees_type', 'المصاريف', Letter::FEES_TYPES)->visible($installment),
             static::singleChoice('dealer', 'جزء التاجر', Letter::DEALERS)->visible($installment),
+            static::singleChoice('fees_type', 'المصاريف', Letter::FEES_TYPES)->visible($installment),
         ];
     }
 

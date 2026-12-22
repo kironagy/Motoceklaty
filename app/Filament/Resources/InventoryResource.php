@@ -109,16 +109,18 @@ class InventoryResource extends Resource
             });
     }
 
+    /** Nothing but the payment type shows first; cash asks for paid / remaining, installment adds the withdrawal details. */
     private static function paymentFields(): array
     {
         $money = fn (string $key, string $label) => TextInput::make($key)->label($label)->numeric()->minValue(0)->maxValue(99999999)->suffix('جنيه');
-        [$type, $number, $amount, $fees, $dealer] = LetterResource::dealFields();
+        [$type, $number, $amount, $dealer, $fees] = LetterResource::dealFields();
+        $chosen = fn (Forms\Get $get) => filled($get('payment_type'));
+        $withFees = fn (Forms\Get $get) => in_array('installment', (array) $get('payment_type'), true) && in_array('with', (array) $get('fees_type'), true);
 
         return [
-            $type->required(), $number, $amount, $fees, $dealer,
-            $money('admin_fees', 'المصاريف الإدارية')->visible(fn (Forms\Get $get) => LetterResource::showsAdminFees($get))
-                ->required(fn (Forms\Get $get) => in_array('with', (array) $get('fees_type'), true) && in_array('installment', (array) $get('payment_type'), true)),
-            $money('cash', 'كاش'), $money('limit', 'ليمت'), $money('paid', 'المدفوع'), $money('remaining', 'المتبقي'),
+            $type->required(), $number, $amount, $dealer, $fees,
+            $money('admin_fees', 'المصاريف الإدارية')->visible($withFees)->required($withFees),
+            $money('paid', 'المدفوع')->visible($chosen), $money('remaining', 'المتبقي')->visible($chosen),
         ];
     }
 
