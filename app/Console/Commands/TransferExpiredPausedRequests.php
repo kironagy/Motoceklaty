@@ -12,6 +12,8 @@ use Illuminate\Console\Command;
  */
 class TransferExpiredPausedRequests extends Command
 {
+    private const STAY_WITH_EMPLOYEE = ['paused', 'paused_aman'];
+
     protected $signature = 'requests:transfer-expired-paused {--dry : count only}';
 
     protected $description = 'Move paused, rejected and approved requests (48 h) to their parking accounts';
@@ -19,6 +21,11 @@ class TransferExpiredPausedRequests extends Command
     public function handle(): int
     {
         foreach (InstallmentRequest::PARKING_ACCOUNTS as $status => [$email, $hours]) {
+            // Owner 2026-12-22: paused requests stay with their employee, never pulled after 48 h
+            if (in_array($status, self::STAY_WITH_EMPLOYEE, true)) {
+                continue;
+            }
+
             $targetId = InstallmentRequest::parkingStaffId($status);
             if (! $targetId) {
                 $this->warn("{$status}: no account {$email}, skipped.");
