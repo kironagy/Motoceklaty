@@ -48,7 +48,7 @@ class TreasuryPagesTest extends TestCase
     {
         $december = Treasury::totals([$this->a->id, $this->b->id], Treasury::parseMonth('2026-12'));
 
-        $this->assertEquals(['income' => 55000.0, 'deposits' => 0.0, 'remaining' => 300.0, 'sales' => 2, 'expenses' => 2050.5, 'items' => 2, 'balance' => 52949.5], $december[$this->a->id]);
+        $this->assertEquals(['income' => 55700.0, 'deposits' => 0.0, 'remaining' => 300.0, 'sales' => 2, 'expenses' => 2050.5, 'items' => 2, 'balance' => 53649.5], $december[$this->a->id]);
         $this->assertEquals(-700.0, $december[$this->b->id]['balance']);
         $this->assertEquals(-1000.0, Treasury::totals([$this->a->id], Treasury::parseMonth('2026-11'))[$this->a->id]['balance']);
         $this->assertSame(['2026-12', '2026-11'], Treasury::months([$this->a->id])->map->format('Y-m')->all());
@@ -59,9 +59,9 @@ class TreasuryPagesTest extends TestCase
         $this->get(TreasuryExpenseResource::getUrl('index'))->assertOk()->assertSee('treasury.css', false);
 
         Livewire::test(ListTreasuryExpenses::class)
-            ->assertSee('52,249.50')->assertSee('Showroom A')->assertSee('Showroom B')
+            ->assertSee('52,949.50')->assertSee('Showroom A')->assertSee('Showroom B')
             ->set('month', '2026-11')->assertSee('-1,000')->assertSee('من غير حركة')
-            ->set('month', "2026-99' OR 1=1")->assertSee('52,249.50');
+            ->set('month', "2026-99' OR 1=1")->assertSee('52,949.50');
     }
 
     public function test_opening_the_list_creates_no_record_and_the_button_creates_one(): void
@@ -77,7 +77,7 @@ class TreasuryPagesTest extends TestCase
     public function test_the_details_open_on_the_records_month_and_switch(): void
     {
         Livewire::test(ViewTreasuryExpense::class, ['record' => $this->december->id])
-            ->assertSee('52,949.50')->assertSee('Rent')->assertSee('Cash Customer')->assertSee('مرتجع')
+            ->assertSee('53,649.50')->assertSee('Rent')->assertSee('Cash Customer')->assertSee('مرتجع')
             ->assertDontSee('November item')
             ->set('month', '2026-11')->assertSee('November item')->assertSee('November Customer')->assertDontSee('Rent');
     }
@@ -110,10 +110,10 @@ class TreasuryPagesTest extends TestCase
         $this->december->deposits()->create(['title' => 'Owner top up', 'amount' => 1000, 'created_by' => $this->owner->id]);
 
         $totals = Treasury::totals([$this->a->id], Treasury::parseMonth('2026-12'))[$this->a->id];
-        $this->assertEquals([56000.0, 1000.0, 53949.5], [$totals['income'], $totals['deposits'], $totals['balance']]);
+        $this->assertEquals([56700.0, 1000.0, 54649.5], [$totals['income'], $totals['deposits'], $totals['balance']]);
 
         Livewire::test(ViewTreasuryExpense::class, ['record' => $this->december->id])
-            ->assertSee('Owner top up')->assertSee('53,949.50')->assertSee('الليمت المسحوب')
+            ->assertSee('Owner top up')->assertSee('54,649.50')->assertSee('المسحوب من الشركة')
             ->assertSee('/admin/letters/', false)->assertDontSee('print-sale', false);
     }
 
@@ -148,6 +148,20 @@ class TreasuryPagesTest extends TestCase
         $this->assertSame('نقل', $this->december->items()->latest('id')->first()->expense_item);
         $this->assertSame('Top up', $this->december->deposits()->sole()->title);
         $this->assertEquals(2150.5, $this->december->fresh()->total_amount);
+    }
+
+    public function test_the_payment_type_decides_cash_and_the_installment_deal_is_spelled_out(): void
+    {
+        // new sales have no «كاش» amount: the type says what they are
+        $this->letter($this->a, 'Typed Cash', ['payment_type' => 'cash', 'paid' => 3000, 'admin_fees' => 200]);
+        $this->letter($this->a, 'Typed Installment', ['payment_type' => 'installment', 'withdrawn_amount' => 28000, 'paid' => 21960, 'admin_fees' => 1960, 'remaining' => 0]);
+
+        $totals = Treasury::totals([$this->a->id], Treasury::parseMonth('2026-12'))[$this->a->id];
+        $this->assertEquals(55700 + 3200 + 23920, $totals['income']);
+
+        Livewire::test(ViewTreasuryExpense::class, ['record' => $this->december->id])
+            ->assertSee('المسحوب من الشركة')->assertSee('28,000')->assertSee('أخدت من العميل')->assertSee('23,920')
+            ->assertSee('المدفوع')->assertSee('مفيش باقي');
     }
 
     private function letter(Warehouse $warehouse, string $customer, array $money, string $at = '2026-12-03 10:00:00'): void

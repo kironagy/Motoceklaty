@@ -13,12 +13,12 @@ use Illuminate\Support\Collection;
 
 /**
  * The showrooms' treasury figures, one month at a time.
- * Income is what the letters paid in (a cash sale also pays its admin fees) plus the deposits; the
+ * Income is what the letters paid in plus their admin fees plus the deposits; the
  * balance is income minus the expenses of the same month.
  */
 class Treasury
 {
-    private const INCOME_SQL = 'COALESCE(letters.paid, 0) + CASE WHEN letters.cash > 0 THEN COALESCE(letters.admin_fees, 0) ELSE 0 END';
+    private const INCOME_SQL = 'COALESCE(letters.paid, 0) + COALESCE(letters.admin_fees, 0)';
 
     /** "2026-12" => the first of that month; anything else (the value comes from the URL) => null. */
     public static function parseMonth(?string $month): ?Carbon
@@ -43,9 +43,15 @@ class Treasury
         return number_format($amount, floor($amount) === $amount ? 0 : 2);
     }
 
+    /** A sale is cash by its payment type; letters from before the type existed are cash when «كاش» was filled. */
+    public static function isCash(Letter $letter): bool
+    {
+        return $letter->payment_type ? $letter->payment_type === 'cash' : (float) $letter->cash > 0;
+    }
+
     public static function letterIncome(Letter $letter): float
     {
-        return (float) $letter->paid + ((float) $letter->cash > 0 ? (float) $letter->admin_fees : 0);
+        return (float) $letter->paid + (float) $letter->admin_fees;
     }
 
     /** A letter belongs to the showroom whose stock it was sold from. */

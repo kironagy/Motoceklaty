@@ -6,7 +6,7 @@
 @php
     use App\Support\Treasury;
 
-    $isCash = fn ($letter) => (float) $letter->cash > 0;
+    $isCash = fn ($letter) => Treasury::isCash($letter);
     $sumOf = fn ($group) => $group->sum(fn ($letter) => Treasury::letterIncome($letter));
     [$cashSales, $installmentSales] = $letters->partition($isCash);
     $cashIn = $sumOf($cashSales);
@@ -67,19 +67,25 @@
                 @else
                     <p class="amount none">مفيش مبلغ مدفوع</p>
                 @endif
-                @if ($remaining > 0)
-                    <div class="left">
-                        <span class="meter" aria-hidden="true"><i style="width: {{ $paidShare }}%"></i></span>
-                        <span>باقي <b><bdi dir="ltr">{{ Treasury::money($remaining) }}</bdi> ج</b></span>
-                    </div>
-                @endif
-                @if (! $cash)
+                @if ($cash)
+                    @if ($remaining > 0)
+                        <div class="left">
+                            <span class="meter" aria-hidden="true"><i style="width: {{ $paidShare }}%"></i></span>
+                            <span>باقي <b><bdi dir="ltr">{{ Treasury::money($remaining) }}</bdi> ج</b></span>
+                        </div>
+                    @endif
+                    @if ($fees > 0)
+                        <p class="fees">منهم <bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج إدارية</p>
+                    @endif
+                @else
+                    {{-- the whole deal in plain words: what the company paid out, what the customer paid, and what is left --}}
                     <dl class="deal">
-                        <div><dt>الليمت المسحوب</dt><dd><bdi dir="ltr">{{ Treasury::money($letter->limit) }}</bdi> ج</dd></div>
-                        <div><dt>مصاريف إدارية <small>(مش في الخزنة)</small></dt><dd><bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج</dd></div>
+                        <div><dt>المسحوب من الشركة</dt><dd><bdi dir="ltr">{{ Treasury::money($letter->withdrawn_amount ?: $letter->limit) }}</bdi> ج</dd></div>
+                        <div class="sep"><dt>أخدت من العميل</dt><dd><bdi dir="ltr">{{ Treasury::money($income) }}</bdi> ج</dd></div>
+                        <div class="sub"><dt>المدفوع</dt><dd><bdi dir="ltr">{{ Treasury::money($letter->paid) }}</bdi> ج</dd></div>
+                        <div class="sub"><dt>مصاريف إدارية</dt><dd><bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج</dd></div>
+                        <div @class(['sep', 'owed' => $remaining > 0])><dt>باقي على العميل</dt><dd>@if ($remaining > 0)<bdi dir="ltr">{{ Treasury::money($remaining) }}</bdi> ج@else مفيش باقي@endif</dd></div>
                     </dl>
-                @elseif ($fees > 0)
-                    <p class="fees">منهم <bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج إدارية</p>
                 @endif
             </div>
             <div class="stub">
