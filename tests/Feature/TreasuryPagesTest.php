@@ -160,7 +160,7 @@ class TreasuryPagesTest extends TestCase
         $this->assertEquals(55700 + 3200 + 23920, $totals['income']);
 
         Livewire::test(ViewTreasuryExpense::class, ['record' => $this->december->id])
-            ->assertSee('المسحوب من الشركة')->assertSee('28,000')->assertSee('أخدت من العميل')->assertSee('23,920')
+            ->assertSee('المسحوب من الشركة')->assertSee('28,000')->assertSee('أخدته من العميل')->assertSee('الإجمالي في الخزنة')->assertSee('23,920')
             ->assertSee('المدفوع')->assertSee('مفيش باقي');
     }
 

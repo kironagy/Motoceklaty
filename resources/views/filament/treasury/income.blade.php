@@ -81,9 +81,9 @@
                     {{-- the whole deal in plain words: what the company paid out, what the customer paid, and what is left --}}
                     <dl class="deal">
                         <div><dt>المسحوب من الشركة</dt><dd><bdi dir="ltr">{{ Treasury::money($letter->withdrawn_amount ?: $letter->limit) }}</bdi> ج</dd></div>
-                        <div class="sep"><dt>أخدت من العميل</dt><dd><bdi dir="ltr">{{ Treasury::money($income) }}</bdi> ج</dd></div>
-                        <div class="sub"><dt>المدفوع</dt><dd><bdi dir="ltr">{{ Treasury::money($letter->paid) }}</bdi> ج</dd></div>
-                        <div class="sub"><dt>مصاريف إدارية</dt><dd><bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج</dd></div>
+                        <div class="sep"><dt>المدفوع (أخدته من العميل)</dt><dd><bdi dir="ltr">{{ Treasury::money($letter->paid) }}</bdi> ج</dd></div>
+                        <div><dt>مصاريف إدارية</dt><dd><bdi dir="ltr">{{ Treasury::money($fees) }}</bdi> ج</dd></div>
+                        <div><dt>الإجمالي في الخزنة</dt><dd><bdi dir="ltr">{{ Treasury::money($income) }}</bdi> ج</dd></div>
                         <div @class(['sep', 'owed' => $remaining > 0])><dt>باقي على العميل</dt><dd>@if ($remaining > 0)<bdi dir="ltr">{{ Treasury::money($remaining) }}</bdi> ج@else مفيش باقي@endif</dd></div>
                     </dl>
                 @endif
