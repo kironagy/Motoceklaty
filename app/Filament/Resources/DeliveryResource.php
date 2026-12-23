@@ -1528,10 +1528,10 @@ Forms\Components\TextInput::make('work_apartment')
 
 
                                         Forms\Components\FileUpload::make('account_statement_files')
-                        ->label('كشف الحساب (أكتر من صورة)')
+                        ->label('كشف الحساب (صور أو PDF)')
                         ->directory('installments/account_statements')
                         ->visibility('public')
-                        ->image()
+                        ->acceptedFileTypes(['image/*', 'application/pdf'])
                         ->multiple()
                         ->reorderable()
                         ->orientImagesFromExif()
