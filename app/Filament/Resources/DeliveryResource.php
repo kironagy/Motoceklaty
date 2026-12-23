@@ -2140,6 +2140,15 @@ Forms\Components\Section::make('الملاحظات')
                     ->multiple()
                     ->options(static::STATUS_LABELS),
 
+                Tables\Filters\SelectFilter::make('work_status')
+                    ->label('الحالة الوظيفية')
+                    ->options(\App\Domain\Asfoora\RequestDraft::WORK + ['__none__' => 'غير محددة'])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        null, '' => $query,
+                        '__none__' => $query->whereNull('installment_requests.work_status'),
+                        default => $query->where('installment_requests.work_status', $data['value']),
+                    }),
+
                 // ⭐⭐⭐ الفلتر الجديد ⭐⭐⭐
                 Tables\Filters\Filter::make('created_at_date')
                     ->label('تاريخ اليوم')
