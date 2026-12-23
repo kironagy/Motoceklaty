@@ -10,14 +10,14 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** The requests list shows one work status at a time. */
+/** The requests list shows one work status at a time - for hitler only (owner 2026-12-23). */
 class DeliveryWorkStatusFilterTest extends TestCase
 {
     use RefreshDatabase;
 
     public function test_each_work_status_lists_only_its_requests(): void
     {
-        $staff = Staff::create(['name' => 'S', 'email' => uniqid().'@x.com', 'password' => 'secret', 'is_super_admin' => true]);
+        $staff = Staff::create(['name' => 'S', 'email' => uniqid().'@x.com', 'password' => 'secret', 'is_super_admin' => true, 'is_hitler' => true]);
         $brand = DB::table('brands')->insertGetId(['name' => 'b', 'image' => 'x.png', 'created_at' => now(), 'updated_at' => now()]);
         $machine = DB::table('machines')->insertGetId(['name' => 'm', 'brand_id' => $brand, 'created_at' => now(), 'updated_at' => now()]);
 
@@ -38,5 +38,14 @@ class DeliveryWorkStatusFilterTest extends TestCase
                     ->assertCanNotSeeTableRecords($requests->reject(fn ($r) => $r->is($request)));
             }
         }
+
+        // anyone else: no filter, and a filter typed in the link changes nothing
+        $admin = Staff::create(['name' => 'A', 'email' => uniqid().'@x.com', 'password' => 'secret', 'is_super_admin' => true, 'is_admin' => true]);
+        $this->actingAs($admin, 'filament');
+        $this->actingAs($admin);
+
+        $page = Livewire::withQueryParams(['tableFilters' => ['work_status' => ['value' => 'pension']]])->test(ListDeliveries::class, ['mode' => 'table']);
+        $this->assertArrayNotHasKey('work_status', $page->instance()->getTable()->getFilters());
+        $page->assertCanSeeTableRecords($requests);
     }
 }

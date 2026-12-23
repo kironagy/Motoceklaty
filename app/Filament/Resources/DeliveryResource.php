@@ -2142,6 +2142,7 @@ Forms\Components\Section::make('الملاحظات')
 
                 Tables\Filters\SelectFilter::make('work_status')
                     ->label('الحالة الوظيفية')
+                    ->visible(fn (): bool => static::isHitler()) // owner 2026-12-23: hitler only
                     ->options(\App\Domain\Asfoora\RequestDraft::WORK + ['__none__' => 'غير محددة'])
                     ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
                         null, '' => $query,
