@@ -106,12 +106,13 @@ class StaffAccessRulesTest extends TestCase
 
     public function test_request_status_widget_is_for_admin_super_admin_and_owner_only(): void
     {
-        foreach ([['is_hitler' => true], ['is_super_admin' => true], ['is_admin' => true]] as $flags) {
+        foreach ([['is_hitler' => true], ['is_super_admin' => true], ['is_admin' => true], ['is_company_employee' => true, 'is_admin' => true]] as $flags) {
             $this->actingAs($this->staff($flags), 'filament');
             $this->assertTrue(RequestsByTypeOverview::canView());
         }
 
-        foreach ([[], ['is_company_employee' => true, 'is_admin' => true]] as $flags) {
+        // Owner 2026-12-26: a company employee who is an admin sees it too.
+        foreach ([[], ['is_company_employee' => true]] as $flags) {
             $this->actingAs($this->staff($flags), 'filament');
             $this->assertFalse(RequestsByTypeOverview::canView());
         }
