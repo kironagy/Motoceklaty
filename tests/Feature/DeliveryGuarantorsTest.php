@@ -58,6 +58,7 @@ class DeliveryGuarantorsTest extends TestCase
         $this->assertStringStartsWith('installments/guarantors/', $request->guarantor_id_image);
 
         Livewire::test(EditDelivery::class, ['record' => $request->id])
+            ->assertSee('تحميل وصل المرافق')
             ->set('data.guarantors', [])
             ->call('save')
             ->assertHasNoFormErrors();

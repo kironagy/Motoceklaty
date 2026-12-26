@@ -1167,20 +1167,31 @@ $complete =
 
              
                
-                    Forms\Components\FileUpload::make('utility_receipt_file')
-                        ->label('وصل المرافق')
-                        ->directory('installments/utility_receipts')
-                        ->visibility('public')
-                        ->image()
-                        ->orientImagesFromExif()
-                        ->imageEditor()
-                        ->maxSize(15360)
-                        ->imageResizeTargetWidth('1600')
-                        ->imageResizeMode('contain')
-                        ->imageResizeUpscale(false)
-                        ->downloadable()
-                        ->openable()
-                        ->nullable(),
+                    Forms\Components\Group::make([
+                        Forms\Components\View::make('filament.custom.download')
+                            ->visible(fn($record) => $record && $record->utility_receipt_file)
+                            ->viewData([
+                                'url' => fn($record) => $record?->utility_receipt_file
+                                    ? asset('storage/' . $record->utility_receipt_file)
+                                    : null,
+                                'label' => 'تحميل وصل المرافق',
+                            ]),
+
+                        Forms\Components\FileUpload::make('utility_receipt_file')
+                            ->label('وصل المرافق')
+                            ->directory('installments/utility_receipts')
+                            ->visibility('public')
+                            ->image()
+                            ->orientImagesFromExif()
+                            ->imageEditor()
+                            ->maxSize(15360)
+                            ->imageResizeTargetWidth('1600')
+                            ->imageResizeMode('contain')
+                            ->imageResizeUpscale(false)
+                            ->downloadable()
+                            ->openable()
+                            ->nullable(),
+                    ]),
 
 
 // =====================================================
