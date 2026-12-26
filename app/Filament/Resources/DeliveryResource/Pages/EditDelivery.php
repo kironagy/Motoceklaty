@@ -169,16 +169,16 @@ class EditDelivery extends EditRecord
 
     /**
      * Status is the admins' - except a new bot request an employee makes «انتظار» (owner 2026-11-26, 2026-12-13),
-     * and an employee's own request he cancels or makes «انتظار» (owner 2026-12-06, 2026-12-13).
+     * and an employee's own request he cancels or makes «انتظار» / «تم التعديل» (owner 2026-12-06, 2026-12-13, 2026-12-26).
      */
     public static function maySetStatus(\App\Models\InstallmentRequest $record, string $status): bool
     {
         $actor = \App\Models\InstallmentRequest::currentActor();
 
         return (bool) $actor?->is_admin
-            // Owner 2026-12-13: «انتظار» and «ملغي» only - «طلب جديد» is the admins' now.
+            // Owner 2026-12-13: «طلب جديد» is the admins' now. Owner 2026-12-26: his own request to «تم التعديل» too.
             || ($record->isBotIntakeHold() && $status === 'new')
-            || ($actor && (int) $record->staff_id === (int) $actor->id && in_array($status, ['new', 'canceled'], true));
+            || ($actor && (int) $record->staff_id === (int) $actor->id && in_array($status, ['new', 'edited', 'canceled'], true));
     }
 
     protected function mutateFormDataBeforeSave(array $data): array

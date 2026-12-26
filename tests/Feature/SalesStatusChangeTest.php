@@ -70,6 +70,29 @@ class SalesStatusChangeTest extends TestCase
         $this->assertSame('new', $request->refresh()->status);
     }
 
+    /** Owner 2026-12-26: «عايز اخلي الموظف يقدر يحول الطلب ل تم التعديل». */
+    public function test_sales_make_their_own_request_edited(): void
+    {
+        $staff = Staff::create(['name' => 'S', 'email' => uniqid().'@x.com', 'password' => 'secret']);
+        $other = Staff::create(['name' => 'X', 'email' => uniqid().'@x.com', 'password' => 'secret']);
+        $request = $this->request($staff, 'transferred');
+
+        // a normal request, then a new bot request on hold
+        foreach ([['status' => 'transferred'], ['status' => 'paused', 'request_type' => 'bot', 'bot_hold_at' => now()]] as $state) {
+            $request->forceFill($state)->saveQuietly();
+
+            $this->actingAs($other, 'filament');
+            $this->assertFalse(EditDelivery::maySetStatus($request, 'edited'));
+
+            $this->actingAs($staff, 'filament');
+            Livewire::test(EditDelivery::class, ['record' => $request->id])
+                ->assertFormFieldExists('status', fn ($field) => array_key_exists('edited', $field->getOptions()))
+                ->fillForm(['status' => 'edited'])
+                ->call('save')->assertHasNoFormErrors();
+            $this->assertSame('edited', $request->refresh()->status);
+        }
+    }
+
     public function test_only_his_own_request(): void
     {
         $owner = Staff::create(['name' => 'O', 'email' => uniqid().'@x.com', 'password' => 'secret']);

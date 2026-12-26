@@ -1843,9 +1843,9 @@ Forms\Components\Section::make('الملاحظات')
                         Forms\Components\Select::make('status')
                             ->label('حالة الطلب')
                             // a bot hold on his own request: he may cancel it too, not only make it «انتظار»
-                            // Owner 2026-12-13: «بدل مايقدر يحول لطلب جديد يحول لانتظار وملغي بس».
-                            ->options(fn ($record) => $release($record) ? ['paused' => 'متوقف', 'new' => 'انتظار'] + ($sales($record) ? ['canceled' => 'الطلب ملغي'] : []) : ($sales($record)
-                                ? array_unique([(string) $record->status => static::STATUS_LABELS[$record->status] ?? (string) $record->status, 'new' => 'انتظار', 'canceled' => 'الطلب ملغي'])
+                            // Owner 2026-12-13: «بدل مايقدر يحول لطلب جديد يحول لانتظار وملغي بس»; 2026-12-26: and «تم التعديل».
+                            ->options(fn ($record) => $release($record) ? ['paused' => 'متوقف', 'new' => 'انتظار'] + ($sales($record) ? ['edited' => 'تم التعديل', 'canceled' => 'الطلب ملغي'] : []) : ($sales($record)
+                                ? array_unique([(string) $record->status => static::STATUS_LABELS[$record->status] ?? (string) $record->status, 'new' => 'انتظار', 'edited' => 'تم التعديل', 'canceled' => 'الطلب ملغي'])
                                 : [
                                 'new' => 'انتظار',
                                 'new_request' => 'طلب جديد',
