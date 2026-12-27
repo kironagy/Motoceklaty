@@ -46,6 +46,10 @@
             <span>محادثة النهارده</span>
         </div>
         <div class="wb-stat">
+            <b>{{ number_format(\App\Filament\Resources\WhatsappBotResource::todayRequests()[$bot->id] ?? 0) }}</b>
+            <span>طلب اترفع النهارده</span>
+        </div>
+        <div class="wb-stat">
             <b>{{ number_format($today['messages']) }}</b>
             <span>رسالة النهارده</span>
         </div>

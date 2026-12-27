@@ -17,7 +17,7 @@
     .wb-sub { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
     .wb-status { flex: none; padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); border: 1px solid color-mix(in srgb, var(--c) 25%, transparent); }
     .dark .wb-status { background: color-mix(in srgb, var(--c) 18%, transparent); }
-    .wb-stats { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+    .wb-stats { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
     .wb-stat { padding: 10px 6px; border-radius: 16px; text-align: center; background: var(--soft); border: 1px solid var(--line); }
     .wb-stat b { display: block; font-size: 22px; line-height: 1.1; font-weight: 900; color: hsl(var(--hue) 65% 45%); font-variant-numeric: tabular-nums; }
     .dark .wb-stat b { color: hsl(var(--hue) 75% 70%); }

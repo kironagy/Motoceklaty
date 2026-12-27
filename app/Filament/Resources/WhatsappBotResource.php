@@ -519,6 +519,12 @@ class WhatsappBotResource extends Resource
         return once(fn () => app(\App\Domain\Bots\BotActivity::class)->todayTotals());
     }
 
+    /** Owner 2026-12-27: requests each bot filed today, for the cards. */
+    public static function todayRequests(): array
+    {
+        return once(fn () => app(\App\Domain\Bots\BotLeads::class)->requestTotals());
+    }
+
     /**
      * Owner 2026-11-15: how much of its send caps each number used - different customers answered in
      * the last hour / 24 hours, the same count ProcessWhatsappMessageJobs holds a number back on.
