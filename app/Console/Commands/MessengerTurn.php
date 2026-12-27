@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
  */
 class MessengerTurn extends Command
 {
-    protected $signature = 'messenger:turn';
+    protected $signature = 'messenger:turn {--bots : list the WhatsApp bots that may answer Messenger}';
 
     protected $description = 'Run one Facebook Messenger customer turn through the WhatsApp agent (JSON in/out).';
 
@@ -22,6 +22,13 @@ class MessengerTurn extends Command
 
     public function handle(MessengerBridge $bridge): int
     {
+        if ($this->option('bots')) {
+            $bots = MessengerBridge::choosableBots()->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'staff' => $b->staff?->name])->values();
+            $this->line(self::START.json_encode(['bots' => $bots], JSON_UNESCAPED_UNICODE).self::END);
+
+            return self::SUCCESS;
+        }
+
         $input = json_decode((string) stream_get_contents(STDIN), true);
 
         if (! is_array($input) || empty($input['psid']) || trim((string) ($input['text'] ?? '')) === '') {
@@ -36,6 +43,7 @@ class MessengerTurn extends Command
                 isset($input['name']) ? (string) $input['name'] : null,
                 (string) $input['text'],
                 (bool) ($input['resume'] ?? false),
+                isset($input['bot_id']) ? (int) $input['bot_id'] : null,
             );
         } catch (\Throwable $e) {
             report($e);

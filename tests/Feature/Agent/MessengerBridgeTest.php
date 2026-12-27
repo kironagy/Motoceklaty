@@ -73,4 +73,35 @@ class MessengerBridgeTest extends TestCase
     {
         $this->artisan('messenger:turn')->expectsOutputToContain('BAD_INPUT')->assertFailed();
     }
+
+    public function test_messenger_chats_count_for_the_chosen_bots_staff_and_stay_with_their_first_bot(): void
+    {
+        $fake = new FakeAiProvider();
+        $this->app->instance(AiProvider::class, $fake);
+        foreach (range(1, 3) as $_) {
+            $this->reply($fake, 'تمام');
+        }
+
+        $walaa = \App\Models\Staff::create(['name' => 'Walaa', 'email' => strtolower('Walaa').'@t.test', 'password' => 'x']);
+        $sama = \App\Models\Staff::create(['name' => 'Sama', 'email' => strtolower('Sama').'@t.test', 'password' => 'x']);
+        $botA = \App\Models\WhatsappBot::create(['whatsapp_phone_number_id' => 'Wa12', 'name' => 'بوت ولاء', 'staff_id' => $walaa->id, 'is_active' => true]);
+        $botB = \App\Models\WhatsappBot::create(['whatsapp_phone_number_id' => 'Wa16', 'name' => 'بوت سما', 'staff_id' => $sama->id, 'is_active' => true]);
+
+        $bridge = app(MessengerBridge::class);
+        $this->assertEqualsCanonicalizing([$botA->id, $botB->id], MessengerBridge::choosableBots()->pluck('id')->all());
+
+        $first = $bridge->turn('42', null, 'السلام عليكم', forBotId: $botA->id);
+        $this->assertSame('ماسنجر - بوت ولاء', $first['bot']);
+        $conv = WhatsappConversation::where('phone', 'fb-42')->firstOrFail();
+        $this->assertSame($walaa->id, \App\Models\WhatsappBot::find($conv->whatsapp_bot_id)->staff_id);
+        $this->assertFalse((bool) \App\Models\WhatsappBot::find($conv->whatsapp_bot_id)->is_active);
+
+        // the owner switched to Sama's bot the next day: an old customer stays with Walaa, a new one goes to Sama
+        $this->assertSame('ماسنجر - بوت ولاء', $bridge->turn('42', null, 'عايز اقسط', forBotId: $botB->id)['bot']);
+        $this->assertSame('ماسنجر - بوت سما', $bridge->turn('43', null, 'السلام عليكم', forBotId: $botB->id)['bot']);
+        $this->assertSame(1, WhatsappConversation::where('phone', 'fb-42')->count());
+
+        // twins are never offered as a choice
+        $this->assertEqualsCanonicalizing([$botA->id, $botB->id], MessengerBridge::choosableBots()->pluck('id')->all());
+    }
 }
