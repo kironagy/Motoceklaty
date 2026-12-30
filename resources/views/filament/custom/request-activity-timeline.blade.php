@@ -32,6 +32,7 @@
     $labels = [
         'status'                    => 'حالة الطلب',
         'checks_report'             => 'السبب',
+        'aman_ref'                  => 'رقم طلب أمان',
         'staff_id'                  => 'الموظف',
         'installment_type'          => 'نوع النظام',
         'machine_id'                => 'المكنة',

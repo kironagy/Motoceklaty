@@ -299,6 +299,7 @@ class AmanExtensionController extends Controller
             } elseif ($data['status'] === 'uploaded' && filled($data['aman_ref'] ?? null)) {
                 $note = 'رقم طلب أمان: '.$data['aman_ref'].(filled($data['message'] ?? null) ? ' — '.$data['message'] : '');
                 $req->checks_report = array_merge((array) $req->checks_report, ['aman' => $note]);
+                $req->aman_ref = $data['aman_ref'];
                 $req->status = 'pending';
                 $req->save();
             }

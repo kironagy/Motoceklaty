@@ -50,6 +50,7 @@ class InstallmentRequest extends Model
                 'status',
                 'checks_report',
                 'customer_action',
+                'aman_ref',
                 'staff_id',
                 'installment_type',
                 'machine_id',
@@ -164,6 +165,7 @@ class InstallmentRequest extends Model
     'status',
     'checks_report',
     'customer_action',
+    'aman_ref',
 
     // 🔹 الموظف المسؤول
     'staff_id',
@@ -430,6 +432,22 @@ public static function isAmaanCrossMove(?string $from, ?string $to): bool
     $pair = [self::AMAAN_GIZA, self::AMAAN_CAIRO];
 
     return $from !== $to && in_array($from, $pair, true) && in_array($to, $pair, true);
+}
+
+/** Any Aman company («امان - الجيزة», «امان - القاهرة», old «امان»). */
+public static function isAmaanType(?string $type): bool
+{
+    return str_starts_with(str_replace(['أ', 'إ', 'آ'], 'ا', trim((string) $type)), 'امان');
+}
+
+/**
+ * Owner 2026-12-30: moving an Aman request to «تحت الاستعلام» needs «رقم طلب أمان». A request already
+ * there without one (from before) saves as it is; a number once written cannot be emptied.
+ */
+public static function needsAmanRef(?self $record, ?string $toStatus, ?string $type): bool
+{
+    return $toStatus === 'pending' && static::isAmaanType($type)
+        && ($record?->status !== 'pending' || filled($record?->aman_ref));
 }
 
 public static function currentActor(): ?Staff

@@ -178,6 +178,9 @@ class AmanSheetSync
                 $parts = $r->checks_report;
                 $parts = is_array($parts) ? $parts : (filled($parts) ? ['staff' => (string) $parts] : []);
                 $r->checks_report = array_merge($parts, ['aman' => $c['note']]);
+                if ($c['to_code'] === 'pending' && filled($c['aman_ref'] ?? null)) {
+                    $r->aman_ref = $c['aman_ref'];
+                }
                 $r->status = $c['to_code'];
                 $r->save();
                 $done++;

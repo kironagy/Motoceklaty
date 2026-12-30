@@ -1877,6 +1877,17 @@ Forms\Components\Section::make('الملاحظات')
                             ->disabled(fn ($record) => ! $isAdmin && ! $release($record) && ! $sales($record))
                             ->dehydrated(fn ($record) => $isAdmin || $release($record) || $sales($record)),
 
+                        // Owner 2026-12-30: required the moment the request goes «تحت الاستعلام»; older ones keep saving without it.
+                        Forms\Components\TextInput::make('aman_ref')
+                            ->label('رقم طلب أمان')
+                            ->maxLength(100)
+                            ->visible(fn (Forms\Get $get, $record) => filled($record?->aman_ref)
+                                || ($get('status') === 'pending' && InstallmentRequest::isAmaanType($get('installment_type') ?? $record?->installment_type)))
+                            ->required(fn (Forms\Get $get, $record) => InstallmentRequest::needsAmanRef($record, $get('status'), $get('installment_type') ?? $record?->installment_type))
+                            ->validationMessages(['required' => 'اكتب رقم طلب أمان عشان تحوّل الطلب لـ«تحت الاستعلام».'])
+                            ->disabled(! $isAdmin)
+                            ->dehydrated($isAdmin),
+
                         // Paused bot requests: what the customer must do. The
                         // bot messages him and waits for exactly this.
                         Forms\Components\Select::make('customer_action')
@@ -2520,15 +2531,32 @@ Tables\Actions\Action::make('force_delete')
     ->modalSubmitActionLabel('غيّر')
     ->action(function ($records, array $data): void {
         $changed = 0;
+        $noAmanRef = [];
 
         foreach ($records as $record) {
             if ($record->trashed() || $record->status === $data['status']) {
                 continue;
             }
 
+            // Owner 2026-12-30: each needs its own Aman number, written on the request itself
+            if (blank($record->aman_ref) && InstallmentRequest::needsAmanRef($record, $data['status'], $record->installment_type)) {
+                $noAmanRef[] = $record->id;
+
+                continue;
+            }
+
             $record->notifyCustomer = (bool) ($data['notify_customer'] ?? false);
             $record->update(['status' => $data['status']]);
             $changed++;
+        }
+
+        if ($noAmanRef !== []) {
+            Notification::make()
+                ->title(count($noAmanRef).' طلب ما اتحوّلش: ناقص رقم طلب أمان')
+                ->body('افتح كل طلب واكتب الرقم: '.implode('، ', $noAmanRef))
+                ->warning()
+                ->persistent()
+                ->send();
         }
 
         Notification::make()

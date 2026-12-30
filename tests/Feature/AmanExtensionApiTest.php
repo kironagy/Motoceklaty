@@ -130,6 +130,7 @@ class AmanExtensionApiTest extends TestCase
         ])->assertOk();
 
         $this->assertSame('pending', $req->fresh()->status);
+        $this->assertSame('26116832162', $req->fresh()->aman_ref);
         $this->assertSame('رقم طلب أمان: 26116832162 — تم تقديم الحد الائتمانى بنجاح و رقم العملية : 26116832162', $req->fresh()->checks_report['aman']);
     }
 
