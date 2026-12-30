@@ -2007,6 +2007,18 @@ Forms\Components\Section::make('الملاحظات')
             ->formatStateUsing(fn ($state) => static::STATUS_LABELS[$state] ?? '-');
     }
 
+    /** Owner 2026-12-30: 3 days with no action on the request, in every status - on the list only. */
+    protected static function untouchedColumn(): Tables\Columns\TextColumn
+    {
+        return Tables\Columns\TextColumn::make('untouched')
+            ->label('')
+            ->badge()
+            ->color('danger')
+            ->icon('heroicon-m-eye-slash')
+            ->state(fn (InstallmentRequest $record) => $record->isUntouched() ? 'متفتحش' : null)
+            ->tooltip(fn ($state) => $state ? 'عدّى عليه '.InstallmentRequest::UNTOUCHED_DAYS.' أيام من غير أي أكشن' : null);
+    }
+
     protected static function formFlagColumn(): Tables\Columns\TextColumn
     {
         // Dynamic Links: ⚠️ = a form upload the AI warned about; 📝 = came from the form
@@ -2040,6 +2052,7 @@ Forms\Components\Section::make('الملاحظات')
         $cards = ($table->getLivewire()->mode ?? 'table') === 'cards';
 
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withRecentAction())
             ->paginated($cards ? [12, 24, 48, 96] : [5, 10, 25, 50, 100])
             ->contentGrid($cards ? ['md' => 2, 'xl' => 3] : null)
             // owner 2026-11-22: in the table each row carries its status (st-*), the race-track style reads it
@@ -2101,6 +2114,7 @@ Forms\Components\Section::make('الملاحظات')
 
                 static::formFlagColumn(),
                 static::statusColumn(),
+                static::untouchedColumn(),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('تاريخ الإنشاء')

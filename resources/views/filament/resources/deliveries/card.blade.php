@@ -112,6 +112,9 @@
         @endforeach
     </div>
 
+    @if ($r->isUntouched())
+        <div class="dc-alert red" title="عدّى عليه {{ \App\Models\InstallmentRequest::UNTOUCHED_DAYS }} أيام من غير أي أكشن">🚫 متفتحش</div>
+    @endif
     @if (D::isHitler() && $r->pendingStaff)
         <div class="dc-alert red">⏳ مستني موافقتك على التحويل لـ {{ $r->pendingStaff->name }} ({{ $r->transferRequester?->name ?? '—' }})</div>
     @endif

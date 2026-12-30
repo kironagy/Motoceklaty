@@ -209,6 +209,36 @@ class InstallmentRequest extends Model
         return $this->belongsTo(Application::class);
     }
 
+    /** Owner 2026-12-30: «متفتحش» on the list - this many days with no action on the request. */
+    public const UNTOUCHED_DAYS = 3;
+
+    /**
+     * Loads `has_recent_action` with the list (one query, not one per row). The system's own move to a
+     * parking account (no causer, only staff_id changed) is not an action.
+     */
+    public function scopeWithRecentAction($query)
+    {
+        return $query->withExists(['activities as has_recent_action' => fn ($q) => $q
+            ->where('activity_log.created_at', '>', now()->subDays(static::UNTOUCHED_DAYS))
+            ->where(fn ($q) => $q->whereNotNull('activity_log.causer_id')
+                ->orWhereNull('activity_log.properties->attributes->staff_id')
+                ->orWhereRaw("JSON_LENGTH(activity_log.properties, '$.attributes') > 1"))]);
+    }
+
+    /** Nobody did anything on it for UNTOUCHED_DAYS, whatever its status. Needs scopeWithRecentAction. */
+    public function isUntouched(): bool
+    {
+        if ($this->trashed() || $this->has_recent_action) {
+            return false;
+        }
+
+        // the dates cover what is saved without a log entry (a transfer waiting for the owner's OK...)
+        $last = collect([$this->created_at, $this->status_updated_at, $this->transfer_requested_at, $this->transfer_rejected_at])
+            ->filter()->map(fn ($at) => \Illuminate\Support\Carbon::parse($at))->max();
+
+        return $last !== null && $last->lte(now()->subDays(static::UNTOUCHED_DAYS));
+    }
+
     public function staff()
     {
         return $this->belongsTo(Staff::class);
