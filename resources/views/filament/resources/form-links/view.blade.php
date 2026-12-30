@@ -10,7 +10,7 @@
             ['done' => (bool) $link->first_opened_at, 'title' => 'فتح الرابط', 'note' => $link->first_opened_at ? null : 'لسه مفتحهوش', 'at' => $link->first_opened_at],
             $link->followups_sent ? ['done' => true, 'title' => 'اتبعتله متابعة', 'note' => $link->followups_sent > 1 ? $link->followups_sent.' مرات' : null, 'at' => $link->last_followup_at] : null,
             ['done' => (bool) $link->last_activity_at, 'title' => 'آخر حركة في الفورم', 'note' => $link->last_activity_at ? null : '—', 'at' => $link->last_activity_at],
-            ['done' => $link->status === 'submitted', 'title' => 'بعت الطلب', 'note' => $link->status === 'submitted' ? ($link->receipt_status === 'failed' ? 'رسالة الاستلام موصلتش' : 'وصلته رسالة الاستلام') : null, 'at' => $link->submitted_at, 'warn' => $link->receipt_status === 'failed'],
+            ['done' => $link->status === 'submitted', 'title' => 'بعت الطلب', 'note' => $link->status === 'submitted' ? match ($link->receipt_status) { 'failed' => 'رسالة الاستلام موصلتش', 'sent' => 'وصلته رسالة الاستلام', default => 'رسالة الاستلام لسه متبعتتش' } : null, 'at' => $link->submitted_at, 'warn' => $link->receipt_status === 'failed'],
         ]));
     @endphp
     <style>

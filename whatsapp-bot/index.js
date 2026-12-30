@@ -17,6 +17,7 @@ const express = require('express');
 const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
+const { fetchUntilAnswered } = require('./auto-start');
 const { createSpool } = require('./spool');
 const { createSentRegistry } = require('./sent-registry');
 const { createHumanPacing, createAttention, cairoHour } = require('./human-pacing');
@@ -306,7 +307,7 @@ async function fetchLatestActiveBotId() {
         const webhookUrl = process.env.LARAVEL_WEBHOOK_URL || '';
         const baseUrl = webhookUrl.replace(/\/whatsapp\/incoming-message\/?$/, '');
 
-        if (!baseUrl) return null;
+        if (!baseUrl) return { latest: null, active: [] };
 
         const response = await axios.get(`${baseUrl}/whatsapp/latest-active-bot`, {
             headers: { 'X-BOT-TOKEN': process.env.BOT_TOKEN },
@@ -319,7 +320,7 @@ async function fetchLatestActiveBotId() {
         };
     } catch (error) {
         console.error('fetch latest active bot id error:', error?.message || error);
-        return { latest: null, active: [] };
+        return null; // unknown, not "no bots": the caller asks again
     }
 }
 
@@ -1694,7 +1695,7 @@ app.listen(PORT, () => {
     // messages spooled before a restart (WA-002)
     spool.replay();
 
-    fetchLatestActiveBotId().then(({ latest, active }) => {
+    fetchUntilAnswered(fetchLatestActiveBotId, { sleep }).then(({ latest, active }) => {
         const linked = active.filter(isLinkedSession);
         const toStart = linked.length ? linked : (latest ? [latest] : []);
 

@@ -3,7 +3,7 @@
 namespace App\Domain\Forms;
 
 use App\Domain\Applications\LegacyRequestProjector;
-use App\Domain\Conversations\DeliveryService;
+use App\Jobs\SendFormLinkWhatsapp;
 use App\Models\Application;
 use App\Models\ApplicationData;
 use App\Models\ApplicationDocument;
@@ -34,7 +34,6 @@ class FormSubmissionService
 
     public function __construct(
         private readonly FormLinkService $links,
-        private readonly DeliveryService $delivery,
         private readonly EgyptianNationalId $nationalIds,
     ) {
     }
@@ -538,39 +537,37 @@ class FormSubmissionService
      */
     public function sendDuplicateNotice(FormLink $link): void
     {
-        $conversation = $link->conversation;
-
-        if (! $conversation) {
-            return;
-        }
-
-        try {
-            $this->delivery->deliverForConversation($conversation, ['messages' => [
-                'حضرتك مقدم معانا قبل كده بالفعل بنفس البيانات، فمينفعش نفتح طلب جديد. طلبك القديم موجود عندنا، ولو عايز تعرف حالته قولّي.',
-            ]], 'bot', null, false, 'form_duplicate:'.$link->id);
-        } catch (\Throwable $e) {
-            Log::warning('Duplicate notice not delivered', ['form_link_id' => $link->id, 'error' => $e->getMessage()]);
-        }
+        $this->queueMessage($link,
+            'حضرتك مقدم معانا قبل كده بالفعل بنفس البيانات، فمينفعش نفتح طلب جديد. طلبك القديم موجود عندنا، ولو عايز تعرف حالته قولّي.',
+            'form_duplicate:'.$link->id);
     }
 
     private function sendReceipt(FormLink $link): void
     {
-        $conversation = $link->conversation;
-
-        if (! $conversation) {
-            return;
-        }
-
         $text = $link->purpose === 'fix'
             ? 'وصلنا التعديل ✅ هنراجعه ونكلمك أول ما يطلع الرد.'
             : (string) config('agent.form_links.received_message');
 
+        $link->update(['receipt_status' => null]);
+        $this->queueMessage($link, $text, 'form_receipt:'.$link->id.':'.$link->submitted_at?->timestamp, true);
+    }
+
+    /** Never sent inside his request: a send can wait minutes for its turn (504 on submit, 2026-12-30). */
+    private function queueMessage(FormLink $link, string $text, string $dedupeKey, bool $isReceipt = false): void
+    {
+        if (! $link->conversation) {
+            return;
+        }
+
         try {
-            $this->delivery->deliverForConversation($conversation, ['messages' => [$text]], 'bot', null, false, 'form_receipt:'.$link->id.':'.$link->submitted_at?->timestamp);
-            $link->update(['receipt_status' => 'sent']);
+            dispatch(new SendFormLinkWhatsapp($link->id, $text, $dedupeKey, $isReceipt));
         } catch (\Throwable $e) {
-            Log::warning('Form receipt not delivered', ['form_link_id' => $link->id, 'error' => $e->getMessage()]);
-            $link->update(['receipt_status' => 'failed']);
+            // his request is saved: a queue problem must not show him an error
+            Log::error('Form link message not queued', ['form_link_id' => $link->id, 'key' => $dedupeKey, 'error' => $e->getMessage()]);
+
+            if ($isReceipt) {
+                $link->update(['receipt_status' => 'failed']);
+            }
         }
     }
 }

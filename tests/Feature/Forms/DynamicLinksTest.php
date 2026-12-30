@@ -10,6 +10,7 @@ use App\Domain\Forms\FormLinkFollowUpService;
 use App\Domain\Forms\FormLinkService;
 use App\Domain\Forms\FormPublisher;
 use App\Domain\Forms\FormSubmissionService;
+use App\Jobs\SendFormLinkWhatsapp;
 use App\Models\Application;
 use App\Models\ApplicationDocument;
 use App\Models\Brand;
@@ -242,9 +243,40 @@ class DynamicLinksTest extends TestCase
         $this->assertSame($this->employee->id, $application->customer_type_id);
         $this->assertSame(1, ApplicationDocument::where('application_id', $application->id)->where('status', 'accepted')->count());
 
-        $this->assertSame('submitted', $link->refresh()->status);
+        // live 2026-12-30: the receipt waited for WhatsApp inside his request and he got a 504
+        Http::assertNothingSent();
+        $this->assertNull($link->refresh()->receipt_status);
+        $job = Bus::dispatched(SendFormLinkWhatsapp::class)->sole();
+        app()->call([$job, 'handle']);
+        app()->call([$job, 'handle']); // a retried job is the same message
+
+        Http::assertSentCount(1);
+        $this->assertSame('sent', $link->refresh()->receipt_status);
+        $this->assertSame('submitted', $link->status);
         $this->assertTrue(WhatsappMessage::where('whatsapp_conversation_id', $this->conversation->id)
             ->where('direction', 'outgoing')->where('text', 'like', '%استلمنا طلبك بنجاح%')->exists());
+    }
+
+    public function test_a_receipt_that_fails_is_retried_then_shown_as_failed(): void
+    {
+        $link = $this->link();
+        $this->fillValid($link);
+        $this->postJson('/f/'.$link->token.'/submit')->assertOk();
+        $job = Bus::dispatched(SendFormLinkWhatsapp::class)->sole();
+
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*' => Http::response(['ok' => false, 'error' => 'session not found'], 404)]);
+
+        try {
+            app()->call([$job, 'handle']);
+            $this->fail('the job must throw so the queue tries again');
+        } catch (\RuntimeException $e) {
+            $this->assertNull($link->refresh()->receipt_status);
+        }
+
+        $job->failed($e);
+        $this->assertSame('failed', $link->refresh()->receipt_status);
+        $this->assertSame(1, InstallmentRequest::count());
     }
 
     public function test_a_hidden_required_field_never_blocks_and_a_visible_empty_one_does(): void
@@ -303,6 +335,8 @@ class DynamicLinksTest extends TestCase
         $this->fillValid($second);
 
         $this->postJson('/f/'.$second->token.'/submit')->assertStatus(422)->assertJsonPath('code', 'DUPLICATE');
+        Bus::assertDispatched(SendFormLinkWhatsapp::class, fn ($job) => $job->formLinkId === $second->id && ! $job->isReceipt);
+        Http::assertNothingSent();
 
         // Current owner policy: reuse the existing identity record across staff, including decided requests.
         $first->forceFill(['status' => 'rejected'])->saveQuietly();
