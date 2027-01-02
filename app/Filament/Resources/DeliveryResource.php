@@ -2241,6 +2241,25 @@ Forms\Components\Section::make('الملاحظات')
                     ->indicateUsing(fn (array $data) => preg_match('/^\d{4}-\d{2}$/', (string) ($data['month'] ?? ''))
                         ? 'شهر '.Carbon::createFromFormat('Y-m-d', $data['month'].'-01')->locale('ar')->translatedFormat('F Y')
                         : null),
+
+                // Owner 2027-01-02: the home page status cards open the list on the year they count
+                Tables\Filters\Filter::make('created_year')
+                    ->label('سنة التقديم')
+                    ->form([
+                        Forms\Components\Select::make('year')
+                            ->label('سنة التقديم')
+                            ->options(fn () => collect(range(now()->year, 2025))->mapWithKeys(fn ($y) => [$y => (string) $y])->all()),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (! preg_match('/^\d{4}$/', (string) ($data['year'] ?? ''))) {
+                            return $query;
+                        }
+
+                        $start = Carbon::create((int) $data['year'])->startOfYear();
+
+                        return $query->whereBetween('installment_requests.created_at', [$start, $start->copy()->endOfYear()]);
+                    })
+                    ->indicateUsing(fn (array $data) => preg_match('/^\d{4}$/', (string) ($data['year'] ?? '')) ? 'سنة '.$data['year'] : null),
             ])
 
 

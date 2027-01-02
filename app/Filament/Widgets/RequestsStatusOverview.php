@@ -20,7 +20,7 @@ class RequestsStatusOverview extends BaseWidget
 
     protected static ?string $pollingInterval = '120s';
 
-    /** Owner 2027-01-02: the total card counts one year, the arrows move between the years */
+    /** Owner 2027-01-02: the cards count one year, the arrows move between the years */
     #[Locked]
     public ?int $year = null;
 
@@ -58,30 +58,26 @@ class RequestsStatusOverview extends BaseWidget
         $scope = fn ($q) => $q->where('request_type', '!=', 'fake')
             ->when($companies !== null, fn ($q) => $q->whereIn('installment_type', $companies));
 
-        $counts = Cache::remember('dashboard:requests-status-counts:v4'.($companies !== null ? ':'.md5(implode('|', $companies)) : ''), now()->addMinute(), function () use ($scope): array {
-            $byStatus = InstallmentRequest::query()->tap($scope)
-                ->selectRaw('status, COUNT(*) as aggregate')
-                ->groupBy('status')
-                ->pluck('aggregate', 'status')
-                ->map(fn ($count) => (int) $count)
-                ->all();
-
-            $byStatus['__years'] = InstallmentRequest::query()->tap($scope)
+        // [year => [status => count]]
+        $years = Cache::remember('dashboard:requests-status-counts:v5'.($companies !== null ? ':'.md5(implode('|', $companies)) : ''), now()->addMinute(), function () use ($scope): array {
+            $byYear = [];
+            foreach (InstallmentRequest::query()->tap($scope)
                 ->whereNotNull('created_at')
-                ->selectRaw('YEAR(created_at) as year, COUNT(*) as aggregate')
-                ->groupBy('year')
-                ->pluck('aggregate', 'year')
-                ->map(fn ($count) => (int) $count)
-                ->all();
+                ->selectRaw('YEAR(created_at) as year, status, COUNT(*) as aggregate')
+                ->groupBy('year', 'status')
+                ->toBase()->get() as $row) {
+                $byYear[(int) $row->year][$row->status] = (int) $row->aggregate;
+            }
 
-            return $byStatus;
+            return $byYear;
         });
 
-        $years = $counts['__years'] ?? [];
         $lastYear = now()->year;
         $firstYear = min([$lastYear, ...array_keys($years)]);
         $this->year = max($firstYear, min($lastYear, $this->year ?? $lastYear));
-        $total = $years[$this->year] ?? 0;
+        // every card follows the chosen year (owner 2027-01-02)
+        $counts = $years[$this->year] ?? [];
+        $total = array_sum($counts);
         // Owner 2026-12-14: «الطلبات اللي بتتحول انتظار مش بتظهر ف الداشبورد» - a bot request the
         // sales made «انتظار» counts too (was the main requests only); fake ones stay out.
         $new = $counts['new'] ?? 0;
@@ -104,7 +100,8 @@ class RequestsStatusOverview extends BaseWidget
         $elsewhere = $counts['delivered_elsewhere'] ?? 0;
 
         return [
-            $this->card($this->yearLabel($firstYear, $lastYear), $total, 'كل طلبات السنة من غير الفيك', 'heroicon-o-clipboard-document-list', 'total', [2, 5, 8, 6, 12, 10, 15], []),
+            // not a link itself: the year arrows are inside it, and a click on them opened the list. Its chip is the link.
+            $this->card($this->yearLabel($firstYear, $lastYear), $total, new HtmlString('<a href="'.e($this->listUrl()).'">كل طلبات السنة من غير الفيك</a>'), 'heroicon-o-clipboard-document-list', 'total', [2, 5, 8, 6, 12, 10, 15]),
 
             $this->card('انتظار', $new, 'طلبات في الانتظار', 'heroicon-o-clock', 'waiting', null, ['new']),
             $this->card('طلب جديد', $newRequest, 'طلبات جديدة', 'heroicon-o-sparkles', 'new-request', null, ['new_request']),
@@ -156,10 +153,22 @@ class RequestsStatusOverview extends BaseWidget
         );
     }
 
+    /** the requests list on the chosen year, so it holds the same requests the card counts */
+    protected function listUrl(array $statuses = [], string $tab = 'real'): string
+    {
+        return DeliveryResource::getUrl('index', [
+            'activeTab' => $tab,
+            'tableFilters' => array_filter([
+                'status' => $statuses !== [] ? ['values' => $statuses] : null,
+                'created_year' => ['year' => $this->year],
+            ]),
+        ]);
+    }
+
     protected function card(
         string|HtmlString $label,
         int $value,
-        string $description,
+        string|HtmlString $description,
         string $icon,
         string $type,
         ?array $chart = null,
@@ -180,10 +189,7 @@ class RequestsStatusOverview extends BaseWidget
         // Owner 2026-11-19: a card opens the requests list filtered on the status it counts
         // ("انتظار" counts the main requests only, the rest every request but the fake ones).
         if ($statuses !== null) {
-            $stat->url(DeliveryResource::getUrl('index', array_filter([
-                'activeTab' => $tab,
-                'tableFilters' => $statuses !== [] ? ['status' => ['values' => $statuses]] : null,
-            ])));
+            $stat->url($this->listUrl($statuses, $tab));
         }
 
         return $stat;

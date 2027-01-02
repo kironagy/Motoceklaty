@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\DeliveryResource\Pages\ListDeliveries;
 use App\Filament\Widgets\RequestsStatusOverview;
 use App\Models\Brand;
 use App\Models\Machine;
@@ -37,6 +38,38 @@ class RequestsYearTotalTest extends TestCase
         return [(int) $year[1], (int) $value[1]];
     }
 
+    private function pending($widget): int
+    {
+        preg_match('/requests-status-card-pending.*?stat-value[^>]*>\s*([\d,]+)/s', $widget->html(), $value);
+
+        return (int) $value[1];
+    }
+
+    public function test_the_arrows_are_not_inside_a_link_and_the_cards_open_the_list_on_their_year(): void
+    {
+        $this->travelTo('2027-01-02 12:00:00');
+        $this->actingAs(Staff::create(['name' => 'A', 'email' => 'a@x.test', 'password' => 'secret', 'is_admin' => true, 'is_super_admin' => true]));
+        $this->requests(3, '2026-12-31 23:59:59');
+        $this->requests(2, '2027-01-01 00:00:00');
+
+        $widget = Livewire::test(RequestsStatusOverview::class)->call('changeYear', -1);
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$widget->html());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(2, $xpath->query('//button[contains(@*[name()="wire:click"], "changeYear")]')->length);
+        $this->assertSame(0, $xpath->query('//a//button')->length);
+
+        $href = $xpath->query('//a[contains(@class, "requests-status-card-pending")]')->item(0)->getAttribute('href');
+        parse_str(parse_url($href, PHP_URL_QUERY), $query);
+        $this->assertSame('2026', $query['tableFilters']['created_year']['year']);
+
+        foreach ([2026 => 3, 2027 => 2] as $year => $count) {
+            Livewire::withQueryParams(['activeTab' => 'real', 'tableFilters' => ['created_year' => ['year' => (string) $year], 'status' => ['values' => ['pending']]]])
+                ->test(ListDeliveries::class)
+                ->assertCountTableRecords($count);
+        }
+    }
+
     public function test_the_total_is_for_one_year_and_the_arrows_move_it(): void
     {
         $this->travelTo('2027-01-02 12:00:00');
@@ -47,10 +80,10 @@ class RequestsYearTotalTest extends TestCase
 
         $widget = Livewire::test(RequestsStatusOverview::class);
         $this->assertSame([2027, 2], $this->total($widget));
-        // the status cards still count every year
-        $this->assertMatchesRegularExpression('/requests-status-card-pending.*?stat-value[^>]*>\s*5\s*</s', $widget->html());
+        $this->assertSame(2, $this->pending($widget));
 
         $this->assertSame([2026, 3], $this->total($widget->call('changeYear', -1)));
+        $this->assertSame(3, $this->pending($widget));
         $this->assertSame([2026, 3], $this->total($widget->call('changeYear', -1)));
         $this->assertSame([2027, 2], $this->total($widget->call('changeYear', 1)));
         $this->assertSame([2027, 2], $this->total($widget->call('changeYear', 1)));
