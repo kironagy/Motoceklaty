@@ -201,14 +201,10 @@ class SubmissionTest extends TestCase
         $this->assertTrue($ir->isBotIntakeHold());
         $this->assertSame($application->id, $ir->application_id);
 
-        // the customer is not told something is missing, and the parking job leaves it alone
+        // the customer is not told something is missing
         $status = app(\App\Domain\Applications\CustomerRequestStatus::class)->for($conversation->customer, $conversation);
         $this->assertSame('وصل وفي انتظار المراجعة', $status[0]['status'] ?? null);
         $this->assertArrayNotHasKey('missing', $status[0]);
-        $owner = $ir->staff_id;
-        $this->travel(3)->days();
-        $this->artisan('requests:transfer-expired-paused')->assertSuccessful();
-        $this->assertSame($owner, $ir->refresh()->staff_id);
 
         // once an employee makes it «طلب جديد» it is an ordinary request
         $ir->refresh()->update(['status' => 'new_request']);

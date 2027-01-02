@@ -328,7 +328,7 @@ protected static function booted()
             $model->pending_staff_id = $model->getOriginal('pending_staff_id');
         }
 
-        // Owner 2026-11-19: when it changed hands - the parking job counts its 48 h from here too.
+        // Owner 2026-11-19: when it changed hands.
         if ($model->isDirty('staff_id')) {
             $model->staff_assigned_at = now();
         }
@@ -357,17 +357,6 @@ protected static function booted()
                 $model->status_updated_by = auth('staff')->id();
             } elseif (auth('filament')->check()) {
                 $model->status_updated_by = auth('filament')->id();
-            }
-
-            // Owner 2026-11-19: a status with 0 hours in PARKING_ACCOUNTS goes straight to its account,
-            // whoever held it (owner accounts too). Rejected waits 48 h since 2026-12-11.
-            if ((static::PARKING_ACCOUNTS[$model->status][1] ?? null) === 0
-                && ($parkId = static::parkingStaffId($model->status))
-                && (int) $model->staff_id !== $parkId) {
-                $model->staff_id = $parkId;
-                $model->pending_staff_id = null;
-                $model->transfer_requested_by = null;
-                $model->transfer_requested_at = null;
             }
         }
     });
@@ -496,38 +485,30 @@ public function isOwnedByHitler(): bool
 }
 
 /**
- * Owner 2026-11-19: parking accounts per status, instead of everything going to El Hawi.
- * status => [account email, hours in that status before the move]. 0 = moved at once.
+ * Owner 2026-11-19: parking accounts per status (status => [account email]).
+ * Owner 2026-12-22 (paused) and 2027-01-02 (every status): a request is never pulled from its employee
+ * automatically. The accounts stay for the requests moved to them before that.
  */
 public const PARKING_ACCOUNTS = [
-    'paused' => ['hold@motogate.com', 48],
-    'paused_aman' => ['hold-aman@motogate.com', 48],
-    // Owner 2026-12-11: «الطلبات المرفوضه تتسحب لطلب مرفوض بعد ٤٨ ساعه مش ف لحظتها»
-    'rejected' => ['reject@motogate.com', 48],
-    // Owner 2026-12-17: «لم يستدل عليه» and «حالة ائتمانية مرفوضة» are rejects - same account, same 48 h
-    'not_found' => ['reject@motogate.com', 48],
-    'credit_rejected' => ['reject@motogate.com', 48],
-    'iscore_rejected' => ['reject@motogate.com', 48],
-    'criminal_rejected' => ['reject@motogate.com', 48],
-    'approved' => ['accept@motogate.com', 48],
+    'paused' => ['hold@motogate.com'],
+    'paused_aman' => ['hold-aman@motogate.com'],
+    'rejected' => ['reject@motogate.com'],
+    'not_found' => ['reject@motogate.com'],
+    'credit_rejected' => ['reject@motogate.com'],
+    'iscore_rejected' => ['reject@motogate.com'],
+    'criminal_rejected' => ['reject@motogate.com'],
+    'approved' => ['accept@motogate.com'],
 ];
 
 /**
  * Owner 2026-11-26: a new bot request starts «متوقف» (bot_hold_at) until an employee checks it.
- * Any employee may make it «طلب جديد»; the parking job leaves it and the customer hears
+ * Any employee may make it «طلب جديد»; the customer hears
  * «وصل وفي انتظار المراجعة».
  */
 public function isBotIntakeHold(): bool
 {
     return $this->getOriginal('status', $this->status) === 'paused'
         && $this->getOriginal('bot_hold_at', $this->bot_hold_at) !== null;
-}
-
-public static function parkingStaffId(string $status): ?int
-{
-    $email = self::PARKING_ACCOUNTS[$status][0] ?? null;
-
-    return $email ? Staff::where('email', $email)->value('id') : null;
 }
 
 /** Owner 2026-11-28: held by a parking account (متوقف / متوقف امان / مرفوض / موافقه) */

@@ -7,20 +7,24 @@ use App\Models\InstallmentRequest;
 use App\Models\InstallmentSystem;
 use App\Models\Machine;
 use App\Models\Staff;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
-/** Owner 2026-12-11: a rejected request moves to «مرفوض» after 48 hours, not the moment it is rejected. */
-class RejectedParkedAfter48hTest extends TestCase
+/** Owner 2027-01-02: no request is pulled from its employee, whatever its status. */
+class RequestsStayWithEmployeeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_rejected_request_stays_with_its_employee_for_48_hours(): void
+    public function test_no_status_moves_a_request_away_from_its_employee(): void
     {
         Queue::fake();
         $employee = Staff::create(['name' => 'E', 'email' => uniqid().'@x.com', 'password' => 'secret']);
-        $parking = Staff::create(['name' => 'مرفوض', 'email' => 'reject@motogate.com', 'password' => 'secret']);
+        foreach (array_unique(array_column(InstallmentRequest::PARKING_ACCOUNTS, 0)) as $email) {
+            Staff::create(['name' => $email, 'email' => $email, 'password' => 'secret']);
+        }
         $brand = Brand::create(['name' => 'هوجان', 'image' => 'x.png']);
         $machine = Machine::create(['name' => 'Z250', 'brand_id' => $brand->id, 'cash_price' => 70000, 'installment_price' => 75000, 'is_active' => true]);
         InstallmentSystem::create(['name' => 'امان', 'plans' => [['months' => 24, 'interest' => 50]], 'administrative_fees' => 7, 'is_active' => true]);
@@ -30,14 +34,18 @@ class RejectedParkedAfter48hTest extends TestCase
             'applicant_name' => 'محمد علي حسن', 'applicant_phone' => '01060104481', 'applicant_national_id' => '29901011234567',
         ]);
 
-        $request->update(['status' => 'rejected']);
-        $this->assertSame($employee->id, (int) $request->refresh()->staff_id);
+        foreach (array_keys(InstallmentRequest::PARKING_ACCOUNTS) as $status) {
+            $request->update(['status' => $status]);
+            $this->assertSame($status, $request->refresh()->status);
+            $this->assertSame($employee->id, (int) $request->staff_id, $status);
+        }
+    }
 
-        $this->artisan('requests:transfer-expired-paused')->assertSuccessful();
-        $this->assertSame($employee->id, (int) $request->refresh()->staff_id);
-
-        $this->travel(49)->hours();
-        $this->artisan('requests:transfer-expired-paused')->assertSuccessful();
-        $this->assertSame($parking->id, (int) $request->refresh()->staff_id);
+    public function test_the_job_that_pulled_requests_is_gone(): void
+    {
+        $this->assertArrayNotHasKey('requests:transfer-expired-paused', Artisan::all());
+        foreach (app(Schedule::class)->events() as $event) {
+            $this->assertStringNotContainsString('transfer-expired', (string) $event->command);
+        }
     }
 }
