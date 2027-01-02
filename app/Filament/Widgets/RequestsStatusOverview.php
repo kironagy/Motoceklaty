@@ -9,6 +9,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Filament\Support\Facades\FilamentView;
+use Illuminate\Support\HtmlString;
+use Livewire\Attributes\Locked;
 
 class RequestsStatusOverview extends BaseWidget
 {
@@ -17,6 +19,16 @@ class RequestsStatusOverview extends BaseWidget
     protected int | string | array $columnSpan = 'full';
 
     protected static ?string $pollingInterval = '120s';
+
+    /** Owner 2027-01-02: the total card counts one year, the arrows move between the years */
+    #[Locked]
+    public ?int $year = null;
+
+    public function changeYear(int $step): void
+    {
+        // getStats() keeps it between the first year that has requests and this year
+        $this->year = ($this->year ?? now()->year) + ($step <=> 0);
+    }
 
     protected function getColumns(): int
     {
@@ -46,7 +58,7 @@ class RequestsStatusOverview extends BaseWidget
         $scope = fn ($q) => $q->where('request_type', '!=', 'fake')
             ->when($companies !== null, fn ($q) => $q->whereIn('installment_type', $companies));
 
-        $counts = Cache::remember('dashboard:requests-status-counts:v3'.($companies !== null ? ':'.md5(implode('|', $companies)) : ''), now()->addMinute(), function () use ($scope): array {
+        $counts = Cache::remember('dashboard:requests-status-counts:v4'.($companies !== null ? ':'.md5(implode('|', $companies)) : ''), now()->addMinute(), function () use ($scope): array {
             $byStatus = InstallmentRequest::query()->tap($scope)
                 ->selectRaw('status, COUNT(*) as aggregate')
                 ->groupBy('status')
@@ -54,12 +66,22 @@ class RequestsStatusOverview extends BaseWidget
                 ->map(fn ($count) => (int) $count)
                 ->all();
 
-            $byStatus['__total'] = array_sum($byStatus);
+            $byStatus['__years'] = InstallmentRequest::query()->tap($scope)
+                ->whereNotNull('created_at')
+                ->selectRaw('YEAR(created_at) as year, COUNT(*) as aggregate')
+                ->groupBy('year')
+                ->pluck('aggregate', 'year')
+                ->map(fn ($count) => (int) $count)
+                ->all();
 
             return $byStatus;
         });
 
-        $total = $counts['__total'] ?? 0;
+        $years = $counts['__years'] ?? [];
+        $lastYear = now()->year;
+        $firstYear = min([$lastYear, ...array_keys($years)]);
+        $this->year = max($firstYear, min($lastYear, $this->year ?? $lastYear));
+        $total = $years[$this->year] ?? 0;
         // Owner 2026-12-14: «الطلبات اللي بتتحول انتظار مش بتظهر ف الداشبورد» - a bot request the
         // sales made «انتظار» counts too (was the main requests only); fake ones stay out.
         $new = $counts['new'] ?? 0;
@@ -82,7 +104,7 @@ class RequestsStatusOverview extends BaseWidget
         $elsewhere = $counts['delivered_elsewhere'] ?? 0;
 
         return [
-            $this->card('إجمالي الطلبات', $total, 'كل الطلبات من غير الفيك', 'heroicon-o-clipboard-document-list', 'total', [2, 5, 8, 6, 12, 10, 15], []),
+            $this->card($this->yearLabel($firstYear, $lastYear), $total, 'كل طلبات السنة من غير الفيك', 'heroicon-o-clipboard-document-list', 'total', [2, 5, 8, 6, 12, 10, 15], []),
 
             $this->card('انتظار', $new, 'طلبات في الانتظار', 'heroicon-o-clock', 'waiting', null, ['new']),
             $this->card('طلب جديد', $newRequest, 'طلبات جديدة', 'heroicon-o-sparkles', 'new-request', null, ['new_request']),
@@ -109,8 +131,33 @@ class RequestsStatusOverview extends BaseWidget
         ];
     }
 
+    /** The title plus the year switch, shaped like the day switch in «تفاصيل البوت» (.ba-day); the older year is on the right */
+    protected function yearLabel(int $firstYear, int $lastYear): HtmlString
+    {
+        $arrow = fn (int $step, string $title, string $path, bool $disabled): string =>
+            '<button type="button" wire:click="changeYear('.$step.')" wire:loading.attr="disabled" wire:target="changeYear"'
+            .' title="'.$title.'" aria-label="'.$title.'"'.($disabled ? ' disabled' : '').'>'
+            .'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'.$path.'"/></svg></button>';
+
+        $name = match ($lastYear - $this->year) {
+            0 => 'السنة دي',
+            1 => 'السنة اللي فاتت',
+            default => 'سنة '.$this->year,
+        };
+
+        return new HtmlString(
+            '<span>إجمالي طلبات '.$this->year.'</span><span class="requests-year">'
+            .$arrow(-1, 'السنة اللي قبلها', 'm9 5 7 7-7 7', $this->year <= $firstYear)
+            .'<span class="requests-year-label" aria-live="polite"><b>'.$name.'</b><span>'
+            .svg('heroicon-o-calendar-days')->toHtml()
+            .'<span class="requests-year-value">'.$this->year.'</span></span></span>'
+            .$arrow(1, 'السنة اللي بعدها', 'm15 5-7 7 7 7', $this->year >= $lastYear)
+            .'</span>'
+        );
+    }
+
     protected function card(
-        string $label,
+        string|HtmlString $label,
         int $value,
         string $description,
         string $icon,

@@ -198,6 +198,45 @@
 }
 .requests-status-card-total .fi-wi-stats-overview-stat-chart { opacity: .8 !important; }
 
+/* the year switch in the total card, same shape as the day switch in «تفاصيل البوت» (owner 2027-01-02) */
+.requests-status-card-total > .grid { z-index: 2; } /* above the chart, so the arrows take the click */
+.requests-year {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 18px;
+    background: #1f1f22;
+    border: 1px solid rgba(255, 255, 255, .1);
+}
+.requests-year button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: #fff;
+    background: #111112;
+    border: 1px solid rgba(255, 255, 255, .1);
+    transition: .2s;
+}
+.requests-year button svg { width: 18px; height: 18px; }
+.requests-year button:hover:not(:disabled) { color: rgb(var(--k-brand-soft)); transform: translateY(-1px); }
+.requests-year button:focus-visible { outline: 2px solid rgb(var(--k-brand-soft)); outline-offset: 2px; }
+.requests-year button:disabled { opacity: .35; cursor: not-allowed; }
+.requests-year-label { min-width: 130px; text-align: center; }
+.requests-year-label b { display: block; font-size: 15px; font-weight: 900; line-height: 1.5; color: #fff; }
+.requests-year-label > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #a9b4c6; }
+.requests-year-label svg { width: 15px; height: 15px; color: #fff; }
+
+@media (max-width: 1024px) {
+    .requests-status-card-total .fi-wi-stats-overview-stat-label { flex-wrap: wrap; }
+    .requests-year { position: static; flex: 1 0 100%; justify-content: space-between; }
+}
+
 /* ---------- a color for every status ---------- */
 .requests-status-card-waiting      { --c: #f97316; --c2: #fbbf24; }
 .requests-status-card-new-request  { --c: #3b82f6; --c2: #22d3ee; }
