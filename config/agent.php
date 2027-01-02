@@ -119,6 +119,9 @@ return [
         'warmup_bots' => collect(explode(',', (string) env('AGENT_WARMUP_BOTS', '93:2026-11-28:0.75')))
             ->map(fn ($p) => explode(':', trim($p), 3))->filter(fn ($p) => count($p) >= 2 && is_numeric($p[0]))
             ->mapWithKeys(fn ($p) => [(int) $p[0] => ['until' => $p[1], 'factor' => min(1.0, max(0.25, (float) ($p[2] ?? 0.5)))]])->all(),
+        // Owner 2027-01-02: different customers a NEW number may answer a day, by day since it was
+        // linked; after the last one it has the normal caps (App\Domain\Bots\NumberWarmup). Empty = off.
+        'warmup_daily_customers' => array_map('intval', array_filter(explode(',', (string) env('AGENT_WARMUP_DAILY_CUSTOMERS', '25,25,40,40,60,60,90,90,150,150,250,250,400,400')))),
     ],
 
     'reply' => [
@@ -277,6 +280,15 @@ return [
         // Dynamic Links (spec 2026-10-18): form_links = the bot sends a form link and takes no
         // application in the chat; bot = the old in-chat intake (the way back).
         'mode' => env('AGENT_APPLICATIONS_MODE', 'form_links'),
+    ],
+
+    // Owner 2027-01-02: reminders to quiet customers, per number (App\Domain\Bots\ReminderPacer).
+    // The gap is the least time between two; up to half of it is added at random.
+    'reminders' => [
+        'gap_minutes' => env('AGENT_REMINDER_GAP_MINUTES', 10),
+        'max_per_day' => env('AGENT_REMINDER_MAX_PER_DAY', 40),
+        'warmup_gap_minutes' => env('AGENT_REMINDER_WARMUP_GAP_MINUTES', 45),
+        'warmup_max_per_day' => env('AGENT_REMINDER_WARMUP_MAX_PER_DAY', 8),
     ],
 
     'form_links' => [

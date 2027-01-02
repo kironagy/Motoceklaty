@@ -2,6 +2,7 @@
 
 namespace App\Domain\Forms;
 
+use App\Domain\Bots\ReminderPacer;
 use App\Domain\Conversations\DeliveryService;
 use App\Models\FormLink;
 use App\Models\Handoff;
@@ -19,6 +20,7 @@ class FormLinkFollowUpService
     public function __construct(
         private readonly FormLinkService $links,
         private readonly DeliveryService $delivery,
+        private readonly ReminderPacer $pacer,
     ) {
     }
 
@@ -37,6 +39,8 @@ class FormLinkFollowUpService
             ->where('followups_sent', '<', (int) config('agent.form_links.max_followups', 2))
             ->where('created_at', '>=', now()->subDays(8))
             ->with(['conversation.whatsappBot', 'version'])
+            // the latest first: when a number has more than it may send, the oldest ones are left out
+            ->orderByDesc('id')
             ->get()
             ->each(function (FormLink $link) use (&$sent) {
                 try {
@@ -60,6 +64,10 @@ class FormLinkFollowUpService
         // Live 2026-11-08: while numbers were logged out the reminder was tried again and again and every
         // copy FAILED; it waits for the number to be connected (whatsapp:watch-sessions keeps this live).
         if (in_array($conversation->whatsappBot->session_status, ['logged_out', 'qr', 'not_running', 'disconnected', 'restricted'], true)) {
+            return false;
+        }
+
+        if (! $this->pacer->allows($conversation->whatsappBot)) {
             return false;
         }
 
@@ -90,6 +98,7 @@ class FormLinkFollowUpService
         }
 
         $text = $this->message($link);
+        $this->pacer->record($conversation->whatsappBot);
         $this->delivery->deliverForConversation($conversation, ['messages' => [$text]], 'bot', dedupeKey: 'form_followup:'.$link->id.':'.($link->followups_sent + 1));
         $link->update(['followups_sent' => $link->followups_sent + 1, 'last_followup_at' => now()]);
 

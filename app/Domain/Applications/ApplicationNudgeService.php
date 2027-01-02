@@ -2,6 +2,7 @@
 
 namespace App\Domain\Applications;
 
+use App\Domain\Bots\ReminderPacer;
 use App\Domain\Conversations\DeliveryService;
 use App\Models\Application;
 use App\Models\Handoff;
@@ -33,6 +34,7 @@ class ApplicationNudgeService
     public function __construct(
         private readonly SnapshotService $snapshots,
         private readonly DeliveryService $delivery,
+        private readonly ReminderPacer $pacer,
     ) {
     }
 
@@ -69,6 +71,10 @@ class ApplicationNudgeService
         $conversation = WhatsappConversation::with('whatsappBot')->find($application->origin_conversation_id);
 
         if (! $conversation || $conversation->status !== 'open' || ! $conversation->whatsappBot?->is_active) {
+            return false;
+        }
+
+        if (! $this->pacer->allows($conversation->whatsappBot)) {
             return false;
         }
 
@@ -131,6 +137,7 @@ class ApplicationNudgeService
             return false;
         }
 
+        $this->pacer->record($conversation->whatsappBot);
         $this->delivery->deliverForConversation($conversation, ['messages' => [$text]], 'bot', dedupeKey: 'nudge:'.$application->id.':'.((int) ($nudges['total'] ?? 0) + 1));
 
         // re-read: the delivery may have written the state meanwhile

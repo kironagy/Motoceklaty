@@ -78,6 +78,13 @@ class WatchWhatsappSessions extends Command
                     $warned[] = [$bot, $level, $changes['wa_limit_until']];
                 }
             }
+            // Owner 2027-01-02: another number on this bot starts a warm-up (NumberWarmup). The first time
+            // a number is seen, a date already there (bots older than this column) is kept.
+            $phone = $connected ? ($session['phone'] ?? null) : null;
+            if ($phone && $bot->linked_phone !== (string) $phone) {
+                $changes['linked_phone'] = (string) $phone;
+                $changes['linked_phone_since'] = $bot->linked_phone === null && $bot->linked_phone_since ? $bot->linked_phone_since : now();
+            }
             if ($connected && $bot->session_status !== 'connected') {
                 $changes['connected_at'] = now();
             }

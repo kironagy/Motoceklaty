@@ -1422,6 +1422,8 @@ app.get('/status', checkToken, (req, res) => {
             status: statuses[botId],
             has_qr: !!latestQr[botId],
             connected: statuses[botId] === 'connected',
+            // the number linked now ("2010...:4@s.whatsapp.net" -> digits): Laravel warms up a new one
+            phone: String(sessions[botId]?.user?.id || '').split(/[:@]/)[0] || null,
             proxy: proxies[botId]?.label || null,
             ...restrictionOf(botId),
         })),

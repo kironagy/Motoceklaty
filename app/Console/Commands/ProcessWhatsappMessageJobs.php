@@ -766,6 +766,10 @@ class ProcessWhatsappMessageJobs extends Command
             // takes no turn at all until the window frees - live ones wait too.
             $capped = $this->cappedBotIds();
 
+            // Owner 2027-01-02: a new number at its warm-up cap takes no NEW customer, but goes on with
+            // whoever it already answered (NumberWarmup).
+            $warmupFull = \App\Domain\Bots\NumberWarmup::fullBots($this->botId);
+
             $backlogBlocked = DB::table('whatsapp_message_jobs')
                 ->where('status', 'processing')->where('locked_at', '>=', $staleBefore)
                 ->where('payload', 'like', '%"answer_waiting%')
@@ -789,6 +793,17 @@ class ProcessWhatsappMessageJobs extends Command
                 ->when($this->botId, fn ($q) => $q->where('whatsapp_bot_id', $this->botId))
                 ->when($this->role === 'generate', fn ($q) => $q->where('status', '!=', 'generated'))
                 ->when($capped !== [], fn ($q) => $q->whereNotIn('whatsapp_bot_id', $capped))
+                ->when($warmupFull !== [], function ($q) use ($warmupFull) {
+                    foreach ($warmupFull as $botId => $since) {
+                        $q->where(fn ($q) => $q->where('whatsapp_message_jobs.whatsapp_bot_id', '!=', $botId)
+                            // already written: only its sending is left
+                            ->orWhere('status', 'generated')
+                            ->orWhereExists(fn ($q) => $q->selectRaw('1')->from('whatsapp_messages as known')
+                                ->whereColumn('known.whatsapp_conversation_id', 'whatsapp_message_jobs.whatsapp_conversation_id')
+                                ->where('known.direction', 'outgoing')->where('known.delivery_status', 'sent')
+                                ->where('known.created_at', '>=', $since)));
+                    }
+                })
                 ->when($busyBotIds !== [], fn ($q) => $q->whereNotIn('whatsapp_bot_id', $busyBotIds))
                 ->when($backlogBlocked !== [], fn ($q) => $q->where(fn ($q) => $q->whereNotIn('whatsapp_bot_id', $backlogBlocked)
                     ->orWhereNull('payload')->orWhere('payload', 'not like', '%"answer_waiting%')))

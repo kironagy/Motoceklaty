@@ -64,6 +64,12 @@ class BotDelays
             $share = match (true) { $warm['factor'] <= 0.25 => 'بربع', $warm['factor'] <= 0.5 => 'بنص', $warm['factor'] <= 0.75 => 'بتلات تربع', default => 'بـ'.round($warm['factor'] * 100).'٪ من' };
             $add('info', 'فترة تسخين بعد الحظر', "شغال {$share} الحدود لحد ".Carbon::parse($warm['until'])->format('d/m').'.');
         }
+        if ($new = NumberWarmup::for($bot)) {
+            $today = NumberWarmup::customersSince($bot->id, now()->subDay());
+            NumberWarmup::isFull($bot)
+                ? $add('warn', 'رقم جديد: وصل لحد التسخين', "رد على {$today} عميل والحد {$new['per_day']} في اليوم و{$new['per_hour']} في الساعة (يوم {$new['day']} من {$new['days']}). بيكمل مع اللي بدأ معاهم، والعملاء الجداد بيستنوا.")
+                : $add('info', 'رقم جديد في فترة تسخين', "يوم {$new['day']} من {$new['days']}: رد على {$today} من {$new['per_day']} عميل في اليوم، والحد بيزيد بالتدريج.");
+        }
         foreach ([['hour', 'max_customers_per_hour', 'في الساعة', now()->subHour()], ['day', 'max_customers_per_day', 'في اليوم', now()->subDay()]] as [, $key, $per, $since]) {
             $cap = (int) config('agent.delivery.'.$key, 0);
             if ($cap <= 0) {

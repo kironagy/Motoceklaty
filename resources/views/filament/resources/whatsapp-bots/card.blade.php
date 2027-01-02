@@ -74,9 +74,18 @@
             $factor = \App\Models\WhatsappBot::limitFactor($limit);
             $capHour = (int) floor(config('agent.delivery.max_customers_per_hour', 150) * $factor);
             $capDay = (int) floor(config('agent.delivery.max_customers_per_day', 1500) * $factor);
+            // Owner 2027-01-02: a new number has its own low caps for two weeks
+            $warm = \App\Domain\Bots\NumberWarmup::for($bot);
+            if ($warm) {
+                $capHour = min($capHour, $warm['per_hour']);
+                $capDay = min($capDay, $warm['per_day']);
+            }
             $pct = fn ($used, $cap) => $cap > 0 ? min(100, (int) round($used * 100 / $cap)) : 100;
         @endphp
         <div class="wb-cap">
+            @if ($warm)
+                <div class="wb-cap-row"><span class="wb-cap-label">رقم جديد: تسخين يوم {{ $warm['day'] }} من {{ $warm['days'] }}</span></div>
+            @endif
             @foreach ([['الساعة دي', $usage['hour'], $capHour], ['آخر 24 ساعة', $usage['day'], $capDay]] as [$label, $used, $cap])
                 @php $p = $pct($used, $cap); $c = $p >= 90 ? '#e11d48' : ($p >= 70 ? '#d97706' : '#16a34a'); @endphp
                 <div class="wb-cap-row">

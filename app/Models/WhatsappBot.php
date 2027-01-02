@@ -21,6 +21,8 @@ class WhatsappBot extends Model
     'wa_limit_since',
     'wa_limit_detail',
     'connected_at',
+    'linked_phone',
+    'linked_phone_since',
     'is_active',
     'notes',
 ];
@@ -29,6 +31,7 @@ class WhatsappBot extends Model
     protected $casts = [
         'archived_at' => 'datetime',
         'connected_at' => 'datetime',
+        'linked_phone_since' => 'datetime',
         'wa_limit_until' => 'datetime',
         'wa_limit_since' => 'datetime',
         'wa_limit_detail' => 'array',
