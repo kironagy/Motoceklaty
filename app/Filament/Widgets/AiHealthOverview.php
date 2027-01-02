@@ -26,7 +26,8 @@ class AiHealthOverview extends BaseWidget
 {
     protected ?string $heading = 'صحة الـ AI';
 
-    protected static ?int $sort = -1;
+    /** Shown only on the AiHealth page, not on the dashboard (owner 2027-01-02). */
+    protected static bool $isDiscovered = false;
 
     protected int | string | array $columnSpan = 'full';
 
